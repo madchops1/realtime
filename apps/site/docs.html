@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation — Realtime Fetch</title>
+<meta name="description" content="Install Realtime Fetch in Claude Code, Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and Windsurf, plus the HTTP API reference.">
+<link rel="canonical" href="https://realtimefetch.com/docs">
+<meta name="theme-color" content="#1b3bff">
+<meta property="og:title" content="Documentation — Realtime Fetch">
+<meta property="og:description" content="Install Realtime Fetch in Claude Code, Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and Windsurf, plus the HTTP API reference.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<script src="/config.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/"><svg viewBox="0 0 30 30" aria-hidden="true" focusable="false"><rect class="mark-bg" width="30" height="30" rx="7"/><path class="mark-fg" d="M7 8h3v3H7zM10 11h3v3h-3zM13 14h3v3h-3zM10 17h3v3h-3zM7 20h3v3H7zM17 20h7v3h-7z"/></svg><span>Realtime<b>Fetch</b></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#install">Install</a>
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/account">Account</a>
+      <button type="button" class="btn btn-primary btn-sm" data-checkout>Get an API key</button>
+    </nav>
+  </div>
+</header>
+<p id="checkout-error" class="wrap error-text" role="alert" hidden></p>
+<main id="main">
+<div class="wrap docs">
+  <nav class="toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <ul>
+      <li><a href="#install">Install</a>
+        <ul>
+          <li><a href="#install-claude-code">Claude Code</a></li>
+          <li><a href="#install-claude">Claude</a></li>
+          <li><a href="#install-chatgpt">ChatGPT</a></li>
+          <li><a href="#install-cursor">Cursor</a></li>
+          <li><a href="#install-vscode">VS Code</a></li>
+          <li><a href="#install-codex">Codex</a></li>
+          <li><a href="#install-gemini">Gemini CLI</a></li>
+          <li><a href="#install-windsurf">Windsurf</a></li>
+          <li><a href="#connected-apps">How signing in works</a></li>
+          <li><a href="#plugin-settings">Plugin settings</a></li>
+        </ul>
+      </li>
+      <li><a href="#quickstart">API quickstart</a></li>
+      <li><a href="#authentication">Authentication</a></li>
+      <li><a href="#scrape">Scrape a page</a></li>
+      <li><a href="#request">Request fields</a></li>
+      <li><a href="#response">Response fields</a></li>
+      <li><a href="#errors">Errors</a></li>
+      <li><a href="#mcp">MCP endpoint</a></li>
+      <li><a href="#billing">Billing</a></li>
+      <li><a href="#limits">Limits</a></li>
+    </ul>
+  </nav>
+
+  <article class="prose">
+    <h1>Documentation</h1>
+    <p class="lead">Realtime Fetch lets your AI tools read live web pages. Install it in the tool you use, or call the HTTP API from your own code. Both use the same API key.</p>
+
+    <h2 id="install">Install</h2>
+    <p>Every install uses the same API key. Choose <em>Get an API key</em>, complete checkout, and copy the key from the page you land on. It starts with <code>rt_live_</code> and is shown once.</p>
+    <p>Most tools read the key from an environment variable, so set it once in your shell profile (<code>~/.zshrc</code> or <code>~/.bashrc</code>) and restart the tool:</p>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>export REALTIME_API_KEY="rt_live_..."</code></pre></div>
+
+    <h3 id="install-claude-code">Claude Code</h3>
+    <p>The plugin does two things: any URL you paste in a prompt is fetched automatically and added to Claude's context (up to 3 per prompt), and Claude gets a <code>scrape</code> tool it can call for other pages.</p>
+    <p>With <code>REALTIME_API_KEY</code> set, run these inside Claude Code:</p>
+    <div class="code"><div class="code-head"><span>Claude Code</span></div><pre><code>/plugin marketplace add madchops1/realtime
+/plugin install realtime@realtime</code></pre></div>
+    <p>If you only want the <code>scrape</code> tool, without automatic link reading, add the server on its own instead:</p>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>claude mcp add --transport http realtime https://api.realtimefetch.com/mcp \
+  --header "Authorization: Bearer $REALTIME_API_KEY"</code></pre></div>
+
+    <h3 id="install-claude">Claude (web and desktop)</h3>
+    <ol>
+      <li>Open <strong>Customize → Connectors → Add → Add custom connector</strong>. On a Team or Enterprise plan an owner adds it first, under <strong>Organization settings → Connectors → Add → Custom → Web</strong>.</li>
+      <li>Name it <code>Realtime Fetch</code> and enter the URL <code>https://api.realtimefetch.com/mcp</code>.</li>
+      <li>Choose <strong>Connect</strong>. A Realtime Fetch page opens in your browser.</li>
+      <li>Sign in, or paste your API key, and choose <strong>Allow</strong>. Claude can now call <code>scrape</code> in any chat where the connector is enabled.</li>
+    </ol>
+
+    <h3 id="install-chatgpt">ChatGPT</h3>
+    <ol>
+      <li>Open <a href="https://chatgpt.com/plugins">chatgpt.com/plugins</a>, choose <strong>+</strong>, then <strong>Add custom MCP server</strong>.</li>
+      <li>Name it <code>Realtime Fetch</code> and enter the server URL <code>https://api.realtimefetch.com/mcp</code>.</li>
+      <li>Leave authentication on <strong>OAuth</strong>, acknowledge the notice and choose <strong>Create</strong>. A Realtime Fetch page opens in your browser.</li>
+      <li>Sign in, or paste your API key, and choose <strong>Allow</strong>.</li>
+    </ol>
+    <div class="notice"><p>OpenAI decides which ChatGPT plans can add a custom MCP server. If you do not see the option, your plan or workspace does not allow it yet.</p></div>
+    <p>In the ChatGPT desktop app you can also add it under <strong>Settings → MCP servers → Add server → Streamable HTTP</strong>, with the same URL and <code>REALTIME_API_KEY</code> as the bearer token environment variable.</p>
+
+    <h3 id="connected-apps">How signing in works</h3>
+    <p>Claude and ChatGPT connect with OAuth. You approve the connection once on a realtimefetch.com page, by signing in or pasting your API key, and the app receives its own access token. The app never sees your key, and its token can only read pages. It cannot rotate your key or open your billing.</p>
+    <p>Pages a connected app reads are billed to your account like any other scrape. To disconnect every connected app at once, rotate your key on the <a href="/account">account page</a>; each app then has to be connected again with the new key.</p>
+
+    <h3 id="install-cursor">Cursor</h3>
+    <p>Add the server to <code>~/.cursor/mcp.json</code> for every project, or <code>.cursor/mcp.json</code> for one. Cursor reads the key from your environment.</p>
+    <div class="code"><div class="code-head"><span>~/.cursor/mcp.json</span></div><pre><code>{
+  "mcpServers": {
+    "realtime": {
+      "url": "https://api.realtimefetch.com/mcp",
+      "headers": { "Authorization": "Bearer ${env:REALTIME_API_KEY}" }
+    }
+  }
+}</code></pre></div>
+
+    <h3 id="install-vscode">VS Code (GitHub Copilot)</h3>
+    <p>Add the server to a <code>.mcp.json</code> file in your workspace root, or to <code>~/.copilot/mcp-config.json</code> for every workspace. The key is read from your environment; only the braced <code>${NAME}</code> form is expanded.</p>
+    <div class="code"><div class="code-head"><span>.mcp.json</span></div><pre><code>{
+  "mcpServers": {
+    "realtime": {
+      "type": "http",
+      "url": "https://api.realtimefetch.com/mcp",
+      "headers": { "Authorization": "Bearer ${REALTIME_API_KEY}" }
+    }
+  }
+}</code></pre></div>
+    <p>You can also run <strong>MCP: Add Server</strong> from the Command Palette, choose <strong>HTTP</strong>, and enter the same URL and header.</p>
+
+    <h3 id="install-codex">Codex</h3>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>codex mcp add realtime \
+  --url https://api.realtimefetch.com/mcp \
+  --bearer-token-env-var REALTIME_API_KEY</code></pre></div>
+    <p>Or add it to <code>~/.codex/config.toml</code> yourself:</p>
+    <div class="code"><div class="code-head"><span>~/.codex/config.toml</span></div><pre><code>[mcp_servers.realtime]
+url = "https://api.realtimefetch.com/mcp"
+bearer_token_env_var = "REALTIME_API_KEY"</code></pre></div>
+
+    <h3 id="install-gemini">Gemini CLI</h3>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>gemini mcp add --transport http \
+  --header "Authorization: Bearer $REALTIME_API_KEY" \
+  realtime https://api.realtimefetch.com/mcp</code></pre></div>
+    <p>Or add it to <code>~/.gemini/settings.json</code>. Gemini CLI uses <code>httpUrl</code> for this kind of server:</p>
+    <div class="code"><div class="code-head"><span>~/.gemini/settings.json</span></div><pre><code>{
+  "mcpServers": {
+    "realtime": {
+      "httpUrl": "https://api.realtimefetch.com/mcp",
+      "headers": { "Authorization": "Bearer $REALTIME_API_KEY" }
+    }
+  }
+}</code></pre></div>
+
+    <h3 id="install-windsurf">Windsurf</h3>
+    <p>Open <strong>Settings → Tools → Windsurf Settings → Add Server</strong>, or edit <code>mcp_config.json</code> directly, then refresh the server list.</p>
+    <div class="code"><div class="code-head"><span>mcp_config.json</span></div><pre><code>{
+  "mcpServers": {
+    "realtime": {
+      "serverUrl": "https://api.realtimefetch.com/mcp",
+      "headers": { "Authorization": "Bearer ${env:REALTIME_API_KEY}" }
+    }
+  }
+}</code></pre></div>
+
+    <h3 id="install-other">Any other MCP client</h3>
+    <p>Point it at <code>https://api.realtimefetch.com/mcp</code> over Streamable HTTP. A client that supports OAuth needs nothing else: it opens the sign-in page for you. Otherwise send your key as <code>Authorization: Bearer rt_live_...</code> or in an <code>x-api-key</code> header. A client that only speaks stdio can bridge with <a href="https://github.com/geelen/mcp-remote">mcp-remote</a>.</p>
+
+    <h3 id="plugin-settings">Claude Code plugin settings</h3>
+    <p>The Claude Code plugin reads these environment variables:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Variable</th><th scope="col">Description</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>REALTIME_API_KEY</code></th><td>Required. Your API key.</td></tr>
+        <tr><th scope="row"><code>REALTIME_HOOK</code></th><td>Set to <code>off</code> to disable automatic fetching of URLs in prompts. The <code>scrape</code> tool stays available.</td></tr>
+        <tr><th scope="row"><code>REALTIME_HOOK_MAX_URLS</code></th><td>How many URLs to fetch per prompt. Default 3.</td></tr>
+        <tr><th scope="row"><code>REALTIME_HOOK_MAX_CHARS</code></th><td>How many characters of each page to add to context. Default 20000.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="code"><div class="code-head"><span>Shell profile</span></div><pre><code># ~/.zshrc or ~/.bashrc
+export REALTIME_API_KEY="rt_live_..."
+
+# Optional
+export REALTIME_HOOK=off              # turn off automatic fetching of pasted URLs
+export REALTIME_HOOK_MAX_URLS=3       # URLs fetched per prompt (default 3)
+export REALTIME_HOOK_MAX_CHARS=20000  # characters of each page added to context (default 20000)</code></pre></div>
+    <p>Each page the plugin fetches is one scrape and is billed like any other. If a page cannot be fetched, the prompt still goes through and Claude is told which URL failed.</p>
+
+
+    <h2 id="quickstart">API quickstart</h2>
+    <ol>
+      <li><strong>Get a key.</strong> Choose <em>Get an API key</em>, complete checkout, and copy the key from the page you land on. It starts with <code>rt_live_</code> and is shown once.</li>
+      <li><strong>Store it</strong> in an environment variable:
+        <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>export REALTIME_API_KEY="rt_live_..."</code></pre></div>
+      </li>
+      <li><strong>Scrape a page:</strong>
+        <div class="code"><div class="code-head"><span>curl</span></div><pre><code>curl https://api.realtimefetch.com/v1/scrape \
+  -H "Authorization: Bearer $REALTIME_API_KEY" \
+  -H "content-type: application/json" \
+  -d '{"url": "https://quotes.toscrape.com/js/"}'</code></pre></div>
+      </li>
+    </ol>
+    <p>The response is JSON with the page's main content as markdown in <code>data.markdown</code>.</p>
+
+    <h2 id="authentication">Authentication</h2>
+    <p>Send your key with every request, either as a bearer token in the <code>Authorization</code> header or in an <code>x-api-key</code> header.</p>
+    <div class="code"><div class="code-head"><span>curl</span></div><pre><code># Either header works
+curl https://api.realtimefetch.com/v1/scrape \
+  -H "Authorization: Bearer rt_live_..." \
+  -H "content-type: application/json" \
+  -d '{"url": "https://example.com"}'
+
+curl https://api.realtimefetch.com/v1/scrape \
+  -H "x-api-key: rt_live_..." \
+  -H "content-type: application/json" \
+  -d '{"url": "https://example.com"}'</code></pre></div>
+    <p>Keep the key on your server or in your own environment. Do not put it in code that runs in a browser. If a key leaks, rotate it on the <a href="/account">account page</a>; the old key stops working immediately.</p>
+
+    <h2 id="scrape">Scrape a page</h2>
+    <p><code>POST https://api.realtimefetch.com/v1/scrape</code></p>
+    <p>Send a JSON body with the URL and any options. The page is fetched now (or served from a cache up to 5 minutes old, unless you say otherwise) and returned in the formats you asked for.</p>
+    <h3>curl</h3>
+    <div class="code"><div class="code-head"><span>curl</span></div><pre><code>curl https://api.realtimefetch.com/v1/scrape \
+  -H "Authorization: Bearer $REALTIME_API_KEY" \
+  -H "content-type: application/json" \
+  -d '{
+    "url": "https://example.com",
+    "formats": ["markdown", "links"],
+    "render": "auto",
+    "onlyMainContent": true,
+    "maxAge": 0
+  }'</code></pre></div>
+    <h3>JavaScript</h3>
+    <div class="code"><div class="code-head"><span>JavaScript (fetch)</span></div><pre><code>const res = await fetch('https://api.realtimefetch.com/v1/scrape', {
+  method: 'POST',
+  headers: {
+    authorization: `Bearer ${process.env.REALTIME_API_KEY}`,
+    'content-type': 'application/json',
+  },
+  body: JSON.stringify({ url: 'https://example.com', formats: ['markdown', 'links'] }),
+});
+
+const payload = await res.json();
+if (!payload.success) {
+  throw new Error(`${payload.error.code}: ${payload.error.message}`);
+}
+console.log(payload.data.markdown);</code></pre></div>
+    <h3>Python</h3>
+    <div class="code"><div class="code-head"><span>Python (requests)</span></div><pre><code>import os
+import requests
+
+res = requests.post(
+    "https://api.realtimefetch.com/v1/scrape",
+    headers={"Authorization": f"Bearer {os.environ['REALTIME_API_KEY']}"},
+    json={"url": "https://example.com", "formats": ["markdown", "links"]},
+    timeout=60,
+)
+payload = res.json()
+if not payload["success"]:
+    raise RuntimeError(f"{payload['error']['code']}: {payload['error']['message']}")
+print(payload["data"]["markdown"])</code></pre></div>
+
+    <h2 id="request">Request fields</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>url</code></th><td>string</td><td>required</td><td>Absolute <code>http</code> or <code>https</code> URL of a public page.</td></tr>
+        <tr><th scope="row"><code>formats</code></th><td>string[]</td><td><code>["markdown"]</code></td><td>Which representations to return. Any of <code>markdown</code>, <code>html</code> (cleaned HTML the markdown was made from), <code>rawHtml</code> (the page as fetched) and <code>links</code>. At least one.</td></tr>
+        <tr><th scope="row"><code>render</code></th><td>string</td><td><code>"auto"</code></td><td><code>auto</code> tries plain HTTP first and uses a browser if the page comes back empty. <code>always</code> forces the browser. <code>never</code> skips it.</td></tr>
+        <tr><th scope="row"><code>onlyMainContent</code></th><td>boolean</td><td><code>true</code></td><td>Strip navigation, footers and other page chrome. Set <code>false</code> to get the whole page.</td></tr>
+        <tr><th scope="row"><code>waitFor</code></th><td>integer</td><td><code>0</code></td><td>Extra milliseconds to wait after load when rendering in the browser, for late-rendering pages. 0 to 15000.</td></tr>
+        <tr><th scope="row"><code>timeout</code></th><td>integer</td><td><code>45000</code></td><td>Overall time budget in milliseconds. 1000 to 55000.</td></tr>
+        <tr><th scope="row"><code>maxAge</code></th><td>integer</td><td>300</td><td>Accept a cached copy up to this many seconds old. <code>0</code> forces a fresh fetch.</td></tr>
+        <tr><th scope="row"><code>headers</code></th><td>object</td><td>none</td><td>Extra request headers to send to the target site, as string keys and string values.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="response">Response fields</h2>
+    <p>Every response is JSON. A success looks like this, with the result in <code>data</code>:</p>
+    <div class="code"><div class="code-head"><span>200 OK</span></div><pre><code>{
+  "success": true,
+  "data": {
+    "url": "https://example.com",
+    "finalUrl": "https://example.com/",
+    "statusCode": 200,
+    "contentType": "text/html; charset=utf-8",
+    "renderedWith": "http",
+    "fetchedAt": "2026-12-02T20:30:16.982Z",
+    "cached": false,
+    "elapsedMs": 212,
+    "metadata": { "title": "Example Domain", "language": "en" },
+    "markdown": "This domain is for use in documentation examples without needing permission. …",
+    "links": ["https://iana.org/domains/example"]
+  }
+}</code></pre></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Description</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>url</code></th><td>string</td><td>The URL you asked for.</td></tr>
+        <tr><th scope="row"><code>finalUrl</code></th><td>string</td><td>The URL after redirects.</td></tr>
+        <tr><th scope="row"><code>statusCode</code></th><td>integer</td><td>HTTP status the target site answered with.</td></tr>
+        <tr><th scope="row"><code>contentType</code></th><td>string</td><td>Content type the target site sent.</td></tr>
+        <tr><th scope="row"><code>renderedWith</code></th><td>string</td><td>How the page was fetched: <code>http</code>, <code>browser</code> or <code>unblocker</code> (a fallback network route).</td></tr>
+        <tr><th scope="row"><code>fetchedAt</code></th><td>string</td><td>ISO 8601 time the page was fetched.</td></tr>
+        <tr><th scope="row"><code>cached</code></th><td>boolean</td><td><code>true</code> if this result came from the cache. Cached results are not charged.</td></tr>
+        <tr><th scope="row"><code>elapsedMs</code></th><td>integer</td><td>Time this request took, in milliseconds.</td></tr>
+        <tr><th scope="row"><code>metadata</code></th><td>object</td><td>What the page declares about itself. Each is present only when found: <code>title</code>, <code>description</code>, <code>language</code>, <code>canonicalUrl</code>, <code>siteName</code>, <code>publishedTime</code>.</td></tr>
+        <tr><th scope="row"><code>markdown</code></th><td>string</td><td>Main content as markdown. Present when requested in <code>formats</code>.</td></tr>
+        <tr><th scope="row"><code>html</code></th><td>string</td><td>Cleaned HTML. Present when requested.</td></tr>
+        <tr><th scope="row"><code>rawHtml</code></th><td>string</td><td>The page as fetched (after JavaScript ran, if a browser was used). Present when requested.</td></tr>
+        <tr><th scope="row"><code>links</code></th><td>string[]</td><td>Links found on the page. Present when requested.</td></tr>
+      </tbody>
+    </table></div>
+    <p>A page that answers with an error status, such as a 404, is still a successful API call: you get <code>"success": true</code> with <code>statusCode</code> set to 404 and whatever the site returned. Check <code>statusCode</code> if that matters to you. These responses are not charged.</p>
+    <p>JSON, plain text and XML responses are returned as text in <code>markdown</code>. Binary content such as PDFs and images is not supported yet.</p>
+
+    <h2 id="errors">Errors</h2>
+    <p>When a request fails, the HTTP status is 4xx or 5xx and the body has this shape:</p>
+    <div class="code"><div class="code-head"><span>400 Bad Request</span></div><pre><code>{
+  "success": false,
+  "error": {
+    "code": "URL_BLOCKED",
+    "message": "Host localhost is not a public hostname"
+  }
+}</code></pre></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Code</th><th scope="col">HTTP</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>UNAUTHORIZED</code></th><td>401</td><td>The API key is missing or not valid.</td></tr>
+        <tr><th scope="row"><code>PAYMENT_REQUIRED</code></th><td>402</td><td>The subscription is not active, for example after a failed payment or cancellation. Fix it from the billing portal on the <a href="/account">account page</a>.</td></tr>
+        <tr><th scope="row"><code>INVALID_REQUEST</code></th><td>400</td><td>The request body is not valid. The message names the field.</td></tr>
+        <tr><th scope="row"><code>URL_BLOCKED</code></th><td>400</td><td>The URL points at a private or internal address, which is never fetched.</td></tr>
+        <tr><th scope="row"><code>UNSUPPORTED_CONTENT</code></th><td>415</td><td>The page's content type cannot be converted to text.</td></tr>
+        <tr><th scope="row"><code>RATE_LIMITED</code></th><td>429</td><td>Too many requests this minute for this key. Wait and retry.</td></tr>
+        <tr><th scope="row"><code>QUOTA_EXCEEDED</code></th><td>429</td><td>The monthly scrape limit for this key has been reached.</td></tr>
+        <tr><th scope="row"><code>BLOCKED</code></th><td>502</td><td>The target site refused the request. Not charged.</td></tr>
+        <tr><th scope="row"><code>FETCH_FAILED</code></th><td>502</td><td>The page could not be fetched, for example a DNS or connection failure.</td></tr>
+        <tr><th scope="row"><code>TIMEOUT</code></th><td>504</td><td>The page did not load within the time budget. Try a larger <code>timeout</code>.</td></tr>
+        <tr><th scope="row"><code>INTERNAL</code></th><td>500</td><td>Something went wrong on our side. Retry, and email support if it persists.</td></tr>
+      </tbody>
+    </table></div>
+    <p>No error response is charged.</p>
+
+    <h2 id="mcp">MCP endpoint</h2>
+    <p>Every install connects to this endpoint, a Model Context Protocol server with one tool. The Claude Code plugin also reads pasted links through the HTTP API.</p>
+    <ul>
+      <li>URL: <code>https://api.realtimefetch.com/mcp</code></li>
+      <li>Transport: Streamable HTTP</li>
+      <li>Authentication: your key as <code>Authorization: Bearer rt_live_...</code> or in an <code>x-api-key</code> header, or OAuth 2.1 for clients that sign in through a browser</li>
+      <li>Tool: <code>scrape</code></li>
+    </ul>
+    <p>Per-tool configuration is under <a href="#install">Install</a>.</p>
+    <h3 id="oauth">OAuth</h3>
+    <p>A request to <code>/mcp</code> without credentials answers <code>401</code> with a <code>WWW-Authenticate</code> header that points at the discovery document, so a compliant client needs only the server URL.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Endpoint</th><th scope="col">Purpose</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/.well-known/oauth-protected-resource</code></th><td>Protected resource metadata (RFC 9728).</td></tr>
+        <tr><th scope="row"><code>/.well-known/oauth-authorization-server</code></th><td>Authorization server metadata (RFC 8414).</td></tr>
+        <tr><th scope="row"><code>/oauth/register</code></th><td>Dynamic client registration (RFC 7591).</td></tr>
+        <tr><th scope="row"><code>/oauth/authorize</code></th><td>The sign-in page. Authorization code flow; PKCE with <code>S256</code> is required.</td></tr>
+        <tr><th scope="row"><code>/oauth/token</code></th><td>Exchanges a code or a refresh token. Access tokens last one hour; refresh tokens rotate on every use.</td></tr>
+        <tr><th scope="row"><code>/oauth/revoke</code></th><td>Revokes a token (RFC 7009).</td></tr>
+      </tbody>
+    </table></div>
+    <p>Redirect URIs must be <code>https</code>, <code>http</code> on localhost, or an app's own scheme. The only scope is <code>scrape</code>.</p>
+    <p>The <code>scrape</code> tool takes these arguments:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Argument</th><th scope="col">Type</th><th scope="col">Description</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>url</code></th><td>string</td><td>Required. Absolute http(s) URL of the page to read.</td></tr>
+        <tr><th scope="row"><code>render</code></th><td>string</td><td><code>auto</code> (default), <code>always</code> or <code>never</code>.</td></tr>
+        <tr><th scope="row"><code>onlyMainContent</code></th><td>boolean</td><td>Strip navigation and page chrome. Default <code>true</code>.</td></tr>
+        <tr><th scope="row"><code>includeLinks</code></th><td>boolean</td><td>Also list the links found on the page.</td></tr>
+        <tr><th scope="row"><code>fresh</code></th><td>boolean</td><td>Bypass the cache and fetch the page again.</td></tr>
+        <tr><th scope="row"><code>maxChars</code></th><td>integer</td><td>Cap on returned markdown characters. Default 50000; 500 to 400000.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Each successful tool call is billed as one scrape, on the same rules as the HTTP API.</p>
+
+    <h2 id="billing">Billing</h2>
+    <ul>
+      <li>One plan: <strong>$0.01 per successful scrape</strong>. No monthly fee and no minimum.</li>
+      <li>The price is the same whether the page needed a plain request or a real browser, and whichever tool asked for it.</li>
+      <li>You are charged only when a scrape returns the page. These are free: failed scrapes (any error response), target responses with HTTP status 400 or above, and cached repeats (<code>"cached": true</code>).</li>
+      <li>A card is required at signup. Usage is billed monthly in arrears through Stripe.</li>
+      <li>Cancel any time from the billing portal, reached from the <a href="/account">account page</a>. The account page also shows this month's scrape count and estimated cost.</li>
+    </ul>
+
+    <h2 id="limits">Limits</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Limit</th><th scope="col">Default</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Requests per minute, per key</th><td>120</td></tr>
+        <tr><th scope="row">Scrapes per month, per key</th><td>50,000</td></tr>
+        <tr><th scope="row">Time budget per scrape (<code>timeout</code>)</th><td>45 seconds by default, 55 seconds at most</td></tr>
+        <tr><th scope="row">Extra browser wait (<code>waitFor</code>)</th><td>15 seconds at most</td></tr>
+        <tr><th scope="row">Cache lifetime</th><td>5 minutes</td></tr>
+      </tbody>
+    </table></div>
+    <p>To raise the per-minute or monthly limit, email <a href="mailto:support@realtimefetch.com">support@realtimefetch.com</a>.</p>
+    <p>Only public pages can be fetched. Use of the service is subject to the <a href="/acceptable-use">acceptable use policy</a>.</p>
+  </article>
+</div>
+</main>
+<footer class="site-footer rule">
+  <div class="wrap">
+    <div class="footer-cols">
+      <div>
+        <strong>Realtime Fetch</strong><br>
+        The live web, delivered as data.<br>
+        <a href="mailto:support@realtimefetch.com">support@realtimefetch.com</a>
+      </div>
+      <nav aria-label="Footer">
+        <a href="/docs">Docs</a>
+        <a href="/terms">Terms</a>
+        <a href="/#pricing">Pricing</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/account">Account</a>
+        <a href="/acceptable-use">Acceptable use</a>
+      </nav>
+    </div>
+    <p class="wordmark" aria-hidden="true">REALTIME FETCH</p>
+  </div>
+</footer>
+</body>
+</html>

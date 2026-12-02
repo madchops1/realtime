@@ -1,0 +1,11 @@
+node_modules/
+dist/
+cdk.out/
+cdk.context.json
+.env
+.env.*
+*.log
+.DS_Store
+
+# Hosted-service extensions, kept in a separate private repository.
+apps/api/private/

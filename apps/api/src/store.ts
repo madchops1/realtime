@@ -1,0 +1,259 @@
+import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import {
+  DeleteCommand,
+  DynamoDBDocumentClient,
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  UpdateCommand,
+} from '@aws-sdk/lib-dynamodb';
+import { config } from './config.js';
+
+export type AccountStatus = 'active' | 'past_due' | 'canceled';
+
+export interface Account {
+  /** Stripe customer id; the account's identity everywhere. */
+  customerId: string;
+  email: string;
+  /** SHA-256 of the API key. The key itself is never stored. */
+  keyHash: string;
+  /** Leading characters of the key, shown so a customer can tell which key is current. */
+  keyPrefix: string;
+  status: AccountStatus;
+  subscriptionId?: string;
+  createdAt: string;
+}
+
+export interface Store {
+  getByKeyHash(keyHash: string): Promise<Account | undefined>;
+  getAccount(customerId: string): Promise<Account | undefined>;
+  /** Returns false, changing nothing, when the account already exists. */
+  createAccount(account: Account): Promise<boolean>;
+  setKey(customerId: string, keyHash: string, keyPrefix: string): Promise<void>;
+  /** No-op for an unknown customer. */
+  setStatus(customerId: string, status: AccountStatus): Promise<void>;
+  /** Counts a request in the given minute bucket and returns the new count. */
+  hitRateLimit(customerId: string, minute: number): Promise<number>;
+  getUsage(customerId: string, period: string): Promise<number>;
+  addUsage(customerId: string, period: string, count: number): Promise<number>;
+  /** OAuth records (clients, codes, tokens), keyed by kind and id. `expiresAt` is in epoch seconds. */
+  putOAuth(kind: OAuthKind, id: string, data: OAuthRecord, expiresAt?: number): Promise<void>;
+  /** Undefined for a missing or expired record. */
+  getOAuth(kind: OAuthKind, id: string): Promise<OAuthRecord | undefined>;
+  /** Removes the record and returns it, so that only one caller can ever use it. */
+  takeOAuth(kind: OAuthKind, id: string): Promise<OAuthRecord | undefined>;
+  /** Adds one to a support-responder counter and returns the new count. `expiresAt` is in epoch seconds. */
+  countSupport(key: string, expiresAt: number): Promise<number>;
+}
+
+/** OAuth server records, plus sign-in records: a pending provider login, a browser session, a linked identity. */
+export type OAuthKind = 'CLIENT' | 'CODE' | 'ACCESS' | 'REFRESH' | 'LOGIN' | 'SESSION' | 'IDENT';
+export type OAuthRecord = Record<string, unknown>;
+
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+export class MemoryStore implements Store {
+  readonly accounts = new Map<string, Account>();
+  readonly counters = new Map<string, number>();
+
+  async getByKeyHash(keyHash: string) {
+    for (const account of this.accounts.values()) if (account.keyHash === keyHash) return { ...account };
+    return undefined;
+  }
+  async getAccount(customerId: string) {
+    const account = this.accounts.get(customerId);
+    return account && { ...account };
+  }
+  async createAccount(account: Account) {
+    if (this.accounts.has(account.customerId)) return false;
+    this.accounts.set(account.customerId, { ...account });
+    return true;
+  }
+  async setKey(customerId: string, keyHash: string, keyPrefix: string) {
+    const account = this.accounts.get(customerId);
+    if (account) Object.assign(account, { keyHash, keyPrefix });
+  }
+  async setStatus(customerId: string, status: AccountStatus) {
+    const account = this.accounts.get(customerId);
+    if (account) account.status = status;
+  }
+  private bump(key: string, by: number) {
+    const next = (this.counters.get(key) ?? 0) + by;
+    this.counters.set(key, next);
+    return next;
+  }
+  async hitRateLimit(customerId: string, minute: number) {
+    return this.bump(`RATE#${customerId}#${minute}`, 1);
+  }
+  async getUsage(customerId: string, period: string) {
+    return this.counters.get(`USAGE#${customerId}#${period}`) ?? 0;
+  }
+  async addUsage(customerId: string, period: string, count: number) {
+    return this.bump(`USAGE#${customerId}#${period}`, count);
+  }
+  readonly oauth = new Map<string, { data: OAuthRecord; expiresAt?: number }>();
+  async putOAuth(kind: OAuthKind, id: string, data: OAuthRecord, expiresAt?: number) {
+    this.oauth.set(`${kind}#${id}`, { data: { ...data }, expiresAt });
+  }
+  async getOAuth(kind: OAuthKind, id: string) {
+    const entry = this.oauth.get(`${kind}#${id}`);
+    if (!entry || (entry.expiresAt && entry.expiresAt <= nowSeconds())) return undefined;
+    return { ...entry.data };
+  }
+  async takeOAuth(kind: OAuthKind, id: string) {
+    const found = await this.getOAuth(kind, id);
+    this.oauth.delete(`${kind}#${id}`);
+    return found;
+  }
+  async countSupport(key: string) {
+    return this.bump(`SUPPORT#${key}`, 1);
+  }
+}
+
+/**
+ * Single-table layout, partition key `pk` only:
+ *   CUST#<customerId>           the account (indexed by keyHash through the byKeyHash GSI)
+ *   RATE#<customerId>#<minute>  requests in one minute; expires through the `ttl` attribute
+ *   USAGE#<customerId>#<YYYY-MM> billable scrapes in one month
+ *   OAUTH#<kind>#<id>           an OAuth client, authorization code or token (id is a hash for secrets);
+ *                               short-lived ones expire through `ttl`
+ *   SUPPORT#<key>               a support-responder reply counter (per sender or overall, per day);
+ *                               expires through `ttl`
+ */
+export class DynamoStore implements Store {
+  private readonly db = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
+    marshallOptions: { removeUndefinedValues: true },
+  });
+  constructor(private readonly table: string) {}
+
+  async getByKeyHash(keyHash: string) {
+    const out = await this.db.send(
+      new QueryCommand({
+        TableName: this.table,
+        IndexName: 'byKeyHash',
+        KeyConditionExpression: 'keyHash = :h',
+        ExpressionAttributeValues: { ':h': keyHash },
+        Limit: 1,
+      }),
+    );
+    return toAccount(out.Items?.[0]);
+  }
+  async getAccount(customerId: string) {
+    const out = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: { pk: `CUST#${customerId}` }, ConsistentRead: true }),
+    );
+    return toAccount(out.Item);
+  }
+  async createAccount(account: Account) {
+    try {
+      await this.db.send(
+        new PutCommand({
+          TableName: this.table,
+          Item: { pk: `CUST#${account.customerId}`, ...account },
+          ConditionExpression: 'attribute_not_exists(pk)',
+        }),
+      );
+      return true;
+    } catch (err) {
+      if (err instanceof ConditionalCheckFailedException) return false;
+      throw err;
+    }
+  }
+  async setKey(customerId: string, keyHash: string, keyPrefix: string) {
+    await this.update(customerId, 'SET keyHash = :h, keyPrefix = :p', { ':h': keyHash, ':p': keyPrefix });
+  }
+  async setStatus(customerId: string, status: AccountStatus) {
+    await this.update(customerId, 'SET #s = :s', { ':s': status }, { '#s': 'status' });
+  }
+  private async update(
+    customerId: string,
+    expression: string,
+    values: Record<string, unknown>,
+    names?: Record<string, string>,
+  ) {
+    try {
+      await this.db.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: { pk: `CUST#${customerId}` },
+          UpdateExpression: expression,
+          ExpressionAttributeValues: values,
+          ExpressionAttributeNames: names,
+          ConditionExpression: 'attribute_exists(pk)',
+        }),
+      );
+    } catch (err) {
+      if (!(err instanceof ConditionalCheckFailedException)) throw err;
+    }
+  }
+  private async add(pk: string, by: number, ttl?: number): Promise<number> {
+    const out = await this.db.send(
+      new UpdateCommand({
+        TableName: this.table,
+        Key: { pk },
+        UpdateExpression: ttl ? 'ADD n :by SET #ttl = if_not_exists(#ttl, :ttl)' : 'ADD n :by',
+        ExpressionAttributeValues: ttl ? { ':by': by, ':ttl': ttl } : { ':by': by },
+        ExpressionAttributeNames: ttl ? { '#ttl': 'ttl' } : undefined,
+        ReturnValues: 'UPDATED_NEW',
+      }),
+    );
+    return Number(out.Attributes?.n ?? 0);
+  }
+  hitRateLimit(customerId: string, minute: number) {
+    return this.add(`RATE#${customerId}#${minute}`, 1, minute * 60 + 600);
+  }
+  async getUsage(customerId: string, period: string) {
+    const out = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: { pk: `USAGE#${customerId}#${period}` } }),
+    );
+    return Number(out.Item?.n ?? 0);
+  }
+  addUsage(customerId: string, period: string, count: number) {
+    return this.add(`USAGE#${customerId}#${period}`, count);
+  }
+  async putOAuth(kind: OAuthKind, id: string, data: OAuthRecord, expiresAt?: number) {
+    await this.db.send(
+      new PutCommand({ TableName: this.table, Item: { pk: `OAUTH#${kind}#${id}`, data, ttl: expiresAt } }),
+    );
+  }
+  async getOAuth(kind: OAuthKind, id: string) {
+    const out = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: { pk: `OAUTH#${kind}#${id}` }, ConsistentRead: true }),
+    );
+    return liveOAuth(out.Item);
+  }
+  async takeOAuth(kind: OAuthKind, id: string) {
+    const out = await this.db.send(
+      new DeleteCommand({ TableName: this.table, Key: { pk: `OAUTH#${kind}#${id}` }, ReturnValues: 'ALL_OLD' }),
+    );
+    return liveOAuth(out.Attributes);
+  }
+  countSupport(key: string, expiresAt: number) {
+    return this.add(`SUPPORT#${key}`, 1, expiresAt);
+  }
+}
+
+/** DynamoDB removes expired items lazily, so expiry is checked here as well. */
+function liveOAuth(item: Record<string, unknown> | undefined): OAuthRecord | undefined {
+  if (!item) return undefined;
+  if (typeof item.ttl === 'number' && item.ttl <= nowSeconds()) return undefined;
+  return item.data as OAuthRecord;
+}
+
+function toAccount(item: Record<string, unknown> | undefined): Account | undefined {
+  if (!item) return undefined;
+  const { pk: _pk, ...account } = item;
+  return account as unknown as Account;
+}
+
+let store: Store | undefined;
+
+export function getStore(): Store {
+  store ??= config.tableName ? new DynamoStore(config.tableName) : new MemoryStore();
+  return store;
+}
+
+/** Tests only. */
+export function setStoreForTest(value: Store | undefined): void {
+  store = value;
+}

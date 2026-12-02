@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /welcome
+Disallow: /account
+
+Sitemap: https://realtimefetch.com/sitemap.xml

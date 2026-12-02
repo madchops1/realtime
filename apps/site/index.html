@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Realtime Fetch — the plugin that lets your AI read live web pages</title>
+<meta name="description" content="Paste a link and your AI reads the page. Realtime Fetch is a plugin for Claude, ChatGPT, Cursor, VS Code, Codex and Gemini CLI that fetches any public URL as clean markdown. $0.01 per page.">
+<link rel="canonical" href="https://realtimefetch.com/">
+<meta name="theme-color" content="#1b3bff">
+<meta property="og:title" content="Realtime Fetch — the plugin that lets your AI read live web pages">
+<meta property="og:description" content="Paste a link and your AI reads the page. Realtime Fetch is a plugin for Claude, ChatGPT, Cursor, VS Code, Codex and Gemini CLI that fetches any public URL as clean markdown. $0.01 per page.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script src="/config.js" defer></script>
+<script src="/app.js" defer></script>
+<script src="/home.js" defer></script>
+</head>
+<body class="home">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/"><svg viewBox="0 0 30 30" aria-hidden="true" focusable="false"><rect class="mark-bg" width="30" height="30" rx="7"/><path class="mark-fg" d="M7 8h3v3H7zM10 11h3v3h-3zM13 14h3v3h-3zM10 17h3v3h-3zM7 20h3v3H7zM17 20h7v3h-7z"/></svg><span>Realtime<b>Fetch</b></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#install">Install</a>
+      <a href="/docs">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/account">Account</a>
+      <button type="button" class="btn btn-primary btn-sm" data-checkout>Get an API key</button>
+    </nav>
+  </div>
+</header>
+<p id="checkout-error" class="wrap error-text" role="alert" hidden></p>
+<main id="main">
+
+<section class="hero">
+  <canvas class="field-canvas" data-field="hero" aria-hidden="true"></canvas>
+  <div class="wrap hero-body">
+    <p class="pill"><span class="live-dot" aria-hidden="true"></span>A plugin for your AI tools</p>
+    <h1>Paste a link. <em>Your AI reads the page.</em></h1>
+    <p class="lead">Realtime Fetch gives Claude, ChatGPT, Cursor and the rest the live contents of any public web page, as clean markdown. Install it once and stop copying pages into prompts.</p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" data-checkout data-error="hero-error">Get an API key</button>
+      <div class="connect" data-connect>
+        <button type="button" class="btn btn-secondary connect-toggle" aria-expanded="false" aria-controls="connect-menu">
+          <span class="connect-icons" aria-hidden="true"><i>CL</i><i>GP</i><i>CU</i></span>Connect Realtime Fetch<span class="chev" aria-hidden="true"></span>
+        </button>
+        <ul class="connect-menu" id="connect-menu" aria-label="Choose your AI tool" hidden>
+          <li><a href="#install" data-install="claude-code"><i class="tool-ico" aria-hidden="true">CC</i><span>Claude Code</span><span class="go" aria-hidden="true">↓</span></a></li>
+          <li><a href="#install" data-install="claude"><i class="tool-ico" aria-hidden="true">CL</i><span>Claude</span><span class="go" aria-hidden="true">↓</span></a></li>
+          <li><a href="#install" data-install="chatgpt"><i class="tool-ico" aria-hidden="true">GP</i><span>ChatGPT</span><span class="go" aria-hidden="true">↓</span></a></li>
+          <li><a href="#install" data-install="cursor"><i class="tool-ico" aria-hidden="true">CU</i><span>Cursor</span><span class="go" aria-hidden="true">↓</span></a></li>
+          <li><a href="#install" data-install="vscode"><i class="tool-ico" aria-hidden="true">VS</i><span>VS Code</span><span class="go" aria-hidden="true">↓</span></a></li>
+          <li><a href="#install" data-install="codex"><i class="tool-ico" aria-hidden="true">CX</i><span>Codex</span><span class="go" aria-hidden="true">↓</span></a></li>
+          <li><a href="#install" data-install="gemini"><i class="tool-ico" aria-hidden="true">GE</i><span>Gemini CLI</span><span class="go" aria-hidden="true">↓</span></a></li>
+          <li class="connect-more"><a href="/docs#install"><i class="tool-ico" aria-hidden="true">+</i><span>Any other MCP client</span><span class="go" aria-hidden="true">→</span></a></li>
+        </ul>
+      </div>
+    </div>
+    <p id="hero-error" class="error-text" role="alert" hidden></p>
+    <p class="hero-note"><b>$0.01</b> per page read · no monthly fee · no minimum</p>
+  </div>
+
+  <div class="hero-console">
+    <div class="wrap">
+      <div class="console" id="demo" role="img" aria-label="Animated example: a prompt with a link in it is sent, the plugin reads the page, and the page's markdown is added to the AI's context.">
+        <div class="console-bar"><span class="method">Plugin</span><span>realtime</span><span class="tag">Example session · timings illustrative</span></div>
+        <div class="console-url"><span class="k">you</span><span id="demo-prompt"></span><span class="caret" aria-hidden="true"></span></div>
+        <div class="console-grid">
+          <ol class="tiers">
+            <li data-tier="found"><span class="n">01</span><span class="name">Link found</span><span class="state"></span></li>
+            <li data-tier="read"><span class="n">02</span><span class="name">Page read</span><span class="state"></span></li>
+            <li data-tier="context"><span class="n">03</span><span class="name">In context</span><span class="state"></span></li>
+          </ol>
+          <div class="console-out">
+            <div class="out-meta" id="demo-meta"></div>
+            <pre id="demo-out"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="rule" id="install">
+  <div class="wrap">
+    <div class="marker-strip"><p class="marker"><i>01</i><em>/ 06</em><span>Install</span></p><p class="readout">one key · every tool</p></div>
+    <div class="section-body">
+      <div class="section-head">
+        <h2>Install it <span class="accent">where you already work.</span></h2>
+        <p>Pick your tool. Each one takes a couple of minutes and uses the same API key.</p>
+      </div>
+      <div class="install" data-tabs>
+        <div class="install-nav" role="tablist" aria-label="AI tool">
+          <button type="button" role="tab" aria-selected="true" data-tab="claude-code"><span>Claude Code</span><small>Plugin</small></button>
+          <button type="button" role="tab" aria-selected="false" data-tab="claude"><span>Claude</span><small>Connector</small></button>
+          <button type="button" role="tab" aria-selected="false" data-tab="chatgpt"><span>ChatGPT</span><small>Connector</small></button>
+          <button type="button" role="tab" aria-selected="false" data-tab="cursor"><span>Cursor</span><small>MCP</small></button>
+          <button type="button" role="tab" aria-selected="false" data-tab="vscode"><span>VS Code</span><small>Copilot</small></button>
+          <button type="button" role="tab" aria-selected="false" data-tab="codex"><span>Codex</span><small>CLI</small></button>
+          <button type="button" role="tab" aria-selected="false" data-tab="gemini"><span>Gemini CLI</span><small>CLI</small></button>
+        </div>
+        <div class="install-pane" data-pane="claude-code">
+          <h3>Claude Code</h3>
+          <p>The full plugin. Links you paste are read automatically, up to 3 per prompt, and Claude gets a <code>scrape</code> tool for any other page.</p>
+          <ol class="steps">
+            <li><strong>Set your key</strong> in your shell profile, before starting Claude Code.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">export</span> REALTIME_API_KEY=<span class="tk-s">"rt_live_..."</span></code></pre></div></li>
+            <li><strong>Install the plugin</strong> from inside Claude Code.<div class="code term"><div class="code-head"><span>Claude Code</span></div><pre><code><span class="tk-k">/plugin</span> marketplace add madchops1/realtime
+<span class="tk-k">/plugin</span> install realtime@realtime</code></pre></div></li>
+            <li><strong>Paste a link</strong> into your next prompt. Claude answers from the page as it is right now.</li>
+          </ol>
+          <p class="muted small"><a href="/docs#install-claude-code">Full Claude Code setup</a></p>
+        </div>
+        <div class="install-pane" data-pane="claude" hidden>
+          <h3>Claude on the web and desktop</h3>
+          <p>Add Realtime Fetch as a custom connector. Claude calls it whenever an answer depends on a page.</p>
+          <ol class="steps">
+            <li>Open <strong>Customize → Connectors → Add → Add custom connector</strong>.</li>
+            <li>Name it <code>Realtime Fetch</code> and enter the server URL.<div class="code"><div class="code-head"><span>Server URL</span></div><pre><code>https://api.realtimefetch.com/mcp</code></pre></div></li>
+            <li>Choose <strong>Connect</strong>. A Realtime Fetch page opens: sign in, or paste your API key, and choose <strong>Allow</strong>.</li>
+          </ol>
+          <p class="muted small"><a href="/docs#install-claude">Full Claude setup</a></p>
+        </div>
+        <div class="install-pane" data-pane="chatgpt" hidden>
+          <h3>ChatGPT</h3>
+          <p>Add Realtime Fetch as a custom MCP server. ChatGPT calls it whenever an answer depends on a page.</p>
+          <ol class="steps">
+            <li>Open <a href="https://chatgpt.com/plugins">chatgpt.com/plugins</a>, choose <strong>+</strong>, then <strong>Add custom MCP server</strong>.</li>
+            <li>Name it <code>Realtime Fetch</code>, enter the server URL and leave authentication on <strong>OAuth</strong>.<div class="code"><div class="code-head"><span>Server URL</span></div><pre><code>https://api.realtimefetch.com/mcp</code></pre></div></li>
+            <li>Choose <strong>Create</strong>. A Realtime Fetch page opens: sign in, or paste your API key, and choose <strong>Allow</strong>.</li>
+          </ol>
+          <p class="muted small"><a href="/docs#install-chatgpt">Full ChatGPT setup</a></p>
+        </div>
+        <div class="install-pane" data-pane="cursor" hidden>
+          <h3>Cursor</h3>
+          <p>Add the server to <code>~/.cursor/mcp.json</code>, or to <code>.cursor/mcp.json</code> in one project.</p>
+          <ol class="steps">
+            <li><strong>Set your key</strong> as an environment variable.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">export</span> REALTIME_API_KEY=<span class="tk-s">"rt_live_..."</span></code></pre></div></li>
+            <li><strong>Add the server.</strong> <a href="cursor://anysphere.cursor-deeplink/mcp/install?name=realtime&amp;config=eyJ1cmwiOiJodHRwczovL2FwaS5yZWFsdGltZWZldGNoLmNvbS9tY3AiLCJoZWFkZXJzIjp7IkF1dGhvcml6YXRpb24iOiJCZWFyZXIgJHtlbnY6UkVBTFRJTUVfQVBJX0tFWX0ifX0%3D">Add to Cursor in one click</a>, or paste this yourself.<div class="code"><div class="code-head"><span>~/.cursor/mcp.json</span></div><pre><code>{
+  <span class="tk-s">"mcpServers"</span>: {
+    <span class="tk-s">"realtime"</span>: {
+      <span class="tk-s">"url"</span>: <span class="tk-s">"https://api.realtimefetch.com/mcp"</span>,
+      <span class="tk-s">"headers"</span>: { <span class="tk-s">"Authorization"</span>: <span class="tk-s">"Bearer ${env:REALTIME_API_KEY}"</span> }
+    }
+  }
+}</code></pre></div></li>
+            <li>Restart Cursor. The <code>scrape</code> tool appears in the agent's tool list.</li>
+          </ol>
+          <p class="muted small"><a href="/docs#install-cursor">Full Cursor setup</a></p>
+        </div>
+        <div class="install-pane" data-pane="vscode" hidden>
+          <h3>VS Code with GitHub Copilot</h3>
+          <p>Add the server to a <code>.mcp.json</code> file in your workspace root. Claude Code reads the same file.</p>
+          <ol class="steps">
+            <li><strong>Set your key</strong> as an environment variable.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">export</span> REALTIME_API_KEY=<span class="tk-s">"rt_live_..."</span></code></pre></div></li>
+            <li><strong>Add the server.</strong><div class="code"><div class="code-head"><span>.mcp.json</span></div><pre><code>{
+  <span class="tk-s">"mcpServers"</span>: {
+    <span class="tk-s">"realtime"</span>: {
+      <span class="tk-s">"type"</span>: <span class="tk-s">"http"</span>,
+      <span class="tk-s">"url"</span>: <span class="tk-s">"https://api.realtimefetch.com/mcp"</span>,
+      <span class="tk-s">"headers"</span>: { <span class="tk-s">"Authorization"</span>: <span class="tk-s">"Bearer ${REALTIME_API_KEY}"</span> }
+    }
+  }
+}</code></pre></div></li>
+            <li>Reload the window. Or skip the file and run <strong>MCP: Add Server</strong> from the Command Palette and choose <strong>HTTP</strong>.</li>
+          </ol>
+          <p class="muted small"><a href="/docs#install-vscode">Full VS Code setup</a></p>
+        </div>
+        <div class="install-pane" data-pane="codex" hidden>
+          <h3>OpenAI Codex</h3>
+          <p>One command. Codex reads the key from your environment each time it starts.</p>
+          <ol class="steps">
+            <li><strong>Set your key</strong> as an environment variable.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">export</span> REALTIME_API_KEY=<span class="tk-s">"rt_live_..."</span></code></pre></div></li>
+            <li><strong>Add the server.</strong><div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">codex</span> mcp add realtime \
+  --url https://api.realtimefetch.com/mcp \
+  --bearer-token-env-var REALTIME_API_KEY</code></pre></div></li>
+          </ol>
+          <p class="muted small"><a href="/docs#install-codex">Full Codex setup</a></p>
+        </div>
+        <div class="install-pane" data-pane="gemini" hidden>
+          <h3>Gemini CLI</h3>
+          <p>One command adds the server to your Gemini CLI settings.</p>
+          <ol class="steps">
+            <li><strong>Set your key</strong> as an environment variable.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">export</span> REALTIME_API_KEY=<span class="tk-s">"rt_live_..."</span></code></pre></div></li>
+            <li><strong>Add the server.</strong><div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">gemini</span> mcp add --transport http \
+  --header <span class="tk-s">"Authorization: Bearer $REALTIME_API_KEY"</span> \
+  realtime https://api.realtimefetch.com/mcp</code></pre></div></li>
+          </ol>
+          <p class="muted small"><a href="/docs#install-gemini">Full Gemini CLI setup</a></p>
+        </div>
+      </div>
+      <p class="install-foot">Using something else? Any MCP client can connect. <a href="/docs#install">See all install guides</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="rule" id="how-it-works">
+  <div class="wrap">
+    <div class="marker-strip"><p class="marker"><i>02</i><em>/ 06</em><span>How it works</span></p><p class="readout">link → page → answer</p></div>
+    <div class="section-body">
+      <div class="section-head">
+        <h2>Your AI stops guessing <span class="accent">what a page says.</span></h2>
+        <p>Without the page, a model answers from memory or tells you it cannot open links. With the plugin, it reads the page first.</p>
+      </div>
+      <div class="pipeline">
+        <article class="stage">
+          <div class="stage-top"><span class="stage-n" aria-hidden="true">01</span><span class="stage-when">You</span></div>
+          <h3>Mention a page</h3>
+          <p>Paste a link into your prompt, or ask a question that needs one. There is nothing to copy and no file to attach.</p>
+          <dl class="spec">
+            <div><dt>Claude Code</dt><dd>links read automatically</dd></div>
+            <div><dt>every tool</dt><dd>scrape tool</dd></div>
+          </dl>
+        </article>
+        <article class="stage">
+          <div class="stage-top"><span class="stage-n" aria-hidden="true">02</span><span class="stage-when">Realtime Fetch</span></div>
+          <h3>The page is read now</h3>
+          <p>The page is fetched at that moment. If it builds its content with JavaScript, it is loaded in a real browser first.</p>
+          <dl class="spec">
+            <div><dt>fetched</dt><dd>live, not a stale index</dd></div>
+            <div><dt>JavaScript pages</dt><dd>rendered</dd></div>
+          </dl>
+        </article>
+        <article class="stage">
+          <div class="stage-top"><span class="stage-n" aria-hidden="true">03</span><span class="stage-when">Your AI</span></div>
+          <h3>It answers from the page</h3>
+          <p>The main content arrives as clean markdown, with menus, footers and other page chrome stripped, so it costs fewer tokens.</p>
+          <dl class="spec">
+            <div><dt>format</dt><dd>markdown</dd></div>
+            <div><dt>source and time</dt><dd>included</dd></div>
+          </dl>
+        </article>
+      </div>
+      <p class="output-strip"><b>→ ask for</b> a changelog, a docs page, a pricing page, an article, an issue thread, a competitor's site <span class="chip">any public URL</span></p>
+    </div>
+  </div>
+</section>
+
+<section class="rule" id="examples">
+  <div class="wrap">
+    <div class="marker-strip"><p class="marker"><i>03</i><em>/ 06</em><span>Examples</span></p><p class="readout">44 s · unmute for narration</p></div>
+    <div class="section-body">
+      <div class="section-head">
+        <h2>Ask about right now. <span class="accent">Get today's answer.</span></h2>
+        <p>Prices, availability and listings change by the hour. In whichever AI tool you use, the answer comes from the pages as they are when you ask.</p>
+      </div>
+      <figure class="showcase">
+        <video id="showcase-video" controls muted loop playsinline preload="none" poster="/media/demo-poster.jpg" width="1920" height="1080" aria-describedby="showcase-caption">
+          <source src="/media/demo.mp4" type="video/mp4">
+          <track kind="captions" src="/media/demo.vtt" srclang="en" label="English">
+          <a href="/media/demo.mp4">Watch the example video</a>
+        </video>
+        <figcaption id="showcase-caption">Four prompts answered from pages read live, each in a different AI tool, then the same call made from code. It starts muted: unmute for narration and music. The results shown are illustrative.</figcaption>
+      </figure>
+      <ul class="examples" aria-label="Examples in the video">
+        <li><button type="button" class="example" data-seek="3.2">
+          <span class="example-top"><span><i>01</i>Flights</span><span>in Claude</span></span>
+          <span class="example-prompt">Find me the best flight from Chicago to Lisbon, May 12–19</span>
+          <span class="example-note">Reads the fare pages as they are today and picks one, with the reason.</span>
+          <span class="example-play" aria-hidden="true">▶ play this part</span>
+        </button></li>
+        <li><button type="button" class="example" data-seek="10.2">
+          <span class="example-top"><span><i>02</i>Hotels</span><span>in ChatGPT</span></span>
+          <span class="example-prompt">Find me the best hotel in Lisbon under $200 a night</span>
+          <span class="example-note">Compares tonight's rates and ratings across booking sites.</span>
+          <span class="example-play" aria-hidden="true">▶ play this part</span>
+        </button></li>
+        <li><button type="button" class="example" data-seek="17.2">
+          <span class="example-top"><span><i>03</i>Campsites</span><span>in Gemini CLI</span></span>
+          <span class="example-prompt">Find me a campsite near Yosemite for this weekend</span>
+          <span class="example-note">Checks what is still open before you drive out there.</span>
+          <span class="example-play" aria-hidden="true">▶ play this part</span>
+        </button></li>
+        <li><button type="button" class="example" data-seek="24.2">
+          <span class="example-top"><span><i>04</i>Marketplace</span><span>in Claude Code</span></span>
+          <span class="example-prompt">Find me a gravel bike on Facebook Marketplace under $900</span>
+          <span class="example-note">Reads the newest listings, not last month's search index.</span>
+          <span class="example-play" aria-hidden="true">▶ play this part</span>
+        </button></li>
+        <li class="example-wide"><button type="button" class="example" data-seek="31.2">
+          <span class="example-top"><span><i>05</i>Your own app</span><span>with the API</span></span>
+          <span class="example-prompt">Or build it: a price watcher, a research agent, a trip planner.</span>
+          <span class="example-note">One POST request per page, from any language, with the same key.</span>
+          <span class="example-play" aria-hidden="true">▶ play this part</span>
+        </button></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="rule" id="api">
+  <div class="wrap">
+    <div class="marker-strip"><p class="marker"><i>04</i><em>/ 06</em><span>API</span></p><p class="readout">POST /v1/scrape</p></div>
+    <div class="section-body">
+      <div class="section-head">
+        <h2>Building something? <span class="accent">Call it from code.</span></h2>
+        <p>The plugin runs on an HTTP API you can use directly with the same key. Send a URL, get JSON back.</p>
+      </div>
+      <div class="duo">
+        <div class="code" data-tabs><div class="code-head"><div class="tabs" role="tablist" aria-label="Language">
+            <button type="button" role="tab" aria-selected="true" data-tab="curl">curl</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="js">JavaScript</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="py">Python</button>
+          </div></div><pre data-pane="curl"><code>curl https://api.realtimefetch.com/v1/scrape \
+  -H <span class="tk-s">"Authorization: Bearer $REALTIME_API_KEY"</span> \
+  -H <span class="tk-s">"content-type: application/json"</span> \
+  -d <span class="tk-s">'{"url": "https://quotes.toscrape.com/js/"}'</span></code></pre><pre data-pane="js" hidden><code><span class="tk-k">const</span> res = <span class="tk-k">await</span> fetch(<span class="tk-s">"https://api.realtimefetch.com/v1/scrape"</span>, {
+  method: <span class="tk-s">"POST"</span>,
+  headers: {
+    authorization: <span class="tk-s">`Bearer ${process.env.REALTIME_API_KEY}`</span>,
+    <span class="tk-s">"content-type"</span>: <span class="tk-s">"application/json"</span>,
+  },
+  body: JSON.stringify({ url: <span class="tk-s">"https://quotes.toscrape.com/js/"</span> }),
+});
+<span class="tk-k">const</span> { data } = <span class="tk-k">await</span> res.json();
+console.log(data.markdown);</code></pre><pre data-pane="py" hidden><code><span class="tk-k">import</span> os, requests
+
+res = requests.post(
+    <span class="tk-s">"https://api.realtimefetch.com/v1/scrape"</span>,
+    headers={<span class="tk-s">"Authorization"</span>: <span class="tk-s">f"Bearer {os.environ['REALTIME_API_KEY']}"</span>},
+    json={<span class="tk-s">"url"</span>: <span class="tk-s">"https://quotes.toscrape.com/js/"</span>},
+    timeout=<span class="tk-n">60</span>,
+)
+print(res.json()[<span class="tk-s">"data"</span>][<span class="tk-s">"markdown"</span>])</code></pre></div>
+        <div class="code"><div class="code-head"><span>200 · Response</span></div><pre><code>{
+  <span class="tk-s">"success"</span>: <span class="tk-k">true</span>,
+  <span class="tk-s">"data"</span>: {
+    <span class="tk-s">"url"</span>: <span class="tk-s">"https://quotes.toscrape.com/js/"</span>,
+    <span class="tk-s">"statusCode"</span>: <span class="tk-n">200</span>,
+    <span class="tk-s">"renderedWith"</span>: <span class="tk-s">"browser"</span>,
+    <span class="tk-s">"fetchedAt"</span>: <span class="tk-s">"2026-12-02T20:30:18.557Z"</span>,
+    <span class="tk-s">"cached"</span>: <span class="tk-k">false</span>,
+    <span class="tk-s">"metadata"</span>: { <span class="tk-s">"title"</span>: <span class="tk-s">"Quotes to Scrape"</span> },
+    <span class="tk-s">"markdown"</span>: <span class="tk-s">"“The world as we have created it
+      is a process of our thinking…” by Albert
+      Einstein\n\n…"</span>
+  }
+}</code></pre></div>
+      </div>
+      <p class="install-foot"><a href="/docs#scrape">API reference</a> · <a href="/docs#mcp">MCP endpoint</a> · <a href="https://github.com/madchops1/realtime">Source on GitHub</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="rule" id="pricing">
+  <div class="wrap">
+    <div class="marker-strip"><p class="marker"><i>05</i><em>/ 06</em><span>Pricing</span></p><p class="readout">one plan · usd · billed monthly</p></div>
+    <div class="section-body">
+      <div class="section-head">
+        <h2>One plan. <span class="accent">Pay per scrape.</span></h2>
+        <p>No monthly fee and no minimum. Every page your AI reads is one scrape, whichever tool it came from.</p>
+      </div>
+      <div class="pricing">
+        <div class="price-side">
+          <canvas class="field-canvas" data-field="price" aria-hidden="true"></canvas>
+          <p class="label">Pay as you go</p>
+          <p class="price">$0.01<small>per successful scrape</small></p>
+          <div class="calc">
+            <label for="calc-range"><span>Scrapes per month</span><output id="calc-count" for="calc-range">5,000</output></label>
+            <input type="range" id="calc-range" min="0" max="50000" step="500" value="5000">
+            <p class="calc-total"><span>Estimated monthly cost</span><b id="calc-total">$50</b></p>
+          </div>
+          <button type="button" class="btn" data-checkout data-error="pricing-error">Get an API key <span class="arrow" aria-hidden="true">→</span></button>
+          <p id="pricing-error" class="error-text" role="alert" hidden></p>
+        </div>
+        <div>
+          <table class="ledger">
+            <caption>What you pay for</caption>
+            <tbody>
+              <tr class="charged"><th scope="row">Page returned, status below 400</th><td>$0.01</td></tr>
+                            <tr class="free"><th scope="row">Page could not be read, or timed out</th><td>Free</td></tr>
+              <tr class="free"><th scope="row">Target answered 400 or above</th><td>Free</td></tr>
+              <tr class="free"><th scope="row">Cached repeat</th><td>Free</td></tr>
+              <tr class="free"><th scope="row">Page needed a real browser</th><td>No extra</td></tr>
+            </tbody>
+          </table>
+          <p class="ledger-note">A card is required at signup. Billed monthly in arrears through Stripe; cancel any time from the billing portal. Default limits are 120 requests per minute and 50,000 scrapes per month per key. Email support to raise them.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="rule" id="faq">
+  <div class="wrap">
+    <div class="marker-strip"><p class="marker"><i>06</i><em>/ 06</em><span>FAQ</span></p><p class="readout">10 answers</p></div>
+    <div class="section-body faq-grid">
+      <div class="section-head left">
+        <h2>Questions, <span class="accent">answered plainly.</span></h2>
+        <p>Something missing? Email <a href="mailto:support@realtimefetch.com">support@realtimefetch.com</a>.</p>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>Which AI tools does it work with?</summary>
+          <div><p>Claude Code, Claude on the web and desktop, ChatGPT, Cursor, VS Code with GitHub Copilot, Codex, Gemini CLI and Windsurf all have <a href="/docs#install">install guides</a>. Any other tool that can connect to an MCP server over HTTP works too, by signing in with OAuth or by sending your key in a header.</p></div>
+        </details>
+        <details>
+          <summary>My AI can already browse. Why would I need this?</summary>
+          <div><p>Built-in browsing often works from a search index or a cached copy, and many coding tools cannot open links at all. Realtime Fetch reads the exact URL you give it at the moment you ask, runs the page's JavaScript when it needs to, and hands back only the main content.</p></div>
+        </details>
+        <details>
+          <summary>What counts as a successful scrape?</summary>
+          <div><p>A scrape is charged when it returns the page: the service answers with <code>"success": true</code>, the target site's status code is below 400, and the result did not come from the cache. Errors, timeouts, target responses of 400 or above, and cached repeats are not charged.</p></div>
+        </details>
+        <details>
+          <summary>Do JavaScript-heavy pages work?</summary>
+          <div><p>Yes. When a plain request returns little or no content, the page is loaded in a real browser so its scripts run. You can force this with <code>"render": "always"</code>, skip it with <code>"render": "never"</code>, and add extra settling time with <code>waitFor</code>.</p></div>
+        </details>
+        <details>
+          <summary>Do you store the pages I scrape?</summary>
+          <div><p>Scraped content is returned to you and is not stored beyond a short-lived cache, 5 minutes by default. Send <code>"maxAge": 0</code> to bypass the cache and fetch the page again.</p></div>
+        </details>
+        <details>
+          <summary>What are the limits?</summary>
+          <div><p>By default each key can make 120 requests per minute and 50,000 scrapes per month. Email <a href="mailto:support@realtimefetch.com">support@realtimefetch.com</a> if you need more.</p></div>
+        </details>
+        <details>
+          <summary>Can I use it without an AI tool?</summary>
+          <div><p>Yes. The <a href="/docs#scrape">HTTP API</a> works from any language that can send a POST request, with the same key and the same price.</p></div>
+        </details>
+        <details>
+          <summary>What can't I scrape?</summary>
+          <div><p>Only public pages on the public internet. Requests to private or internal network addresses are refused. You are responsible for complying with the terms of the sites you scrape and with applicable law; see the <a href="/acceptable-use">acceptable use policy</a>.</p></div>
+        </details>
+        <details>
+          <summary>How do I cancel, or change my card?</summary>
+          <div><p>Open the <a href="/account">account page</a>, sign in with your API key and choose <em>Manage billing</em>. That opens the Stripe billing portal, where you can update your card, see invoices or cancel.</p></div>
+        </details>
+        <details>
+          <summary>I lost my API key. What now?</summary>
+          <div><p>Keys are shown once and cannot be shown again. If you still have the key somewhere, you can rotate it from the <a href="/account">account page</a>. If you have lost it entirely, email <a href="mailto:support@realtimefetch.com">support@realtimefetch.com</a> from the address you signed up with.</p></div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="rule band">
+  <canvas class="field-canvas" data-field="band" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>Give your AI <em>the current page.</em></h2>
+    <p>Get a key, install the plugin in your tool, and paste your first link in a couple of minutes.</p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" data-checkout data-error="bottom-error">Get an API key <span class="arrow" aria-hidden="true">→</span></button>
+      <a class="btn btn-secondary" href="#install">Install the plugin</a>
+    </div>
+    <p id="bottom-error" class="error-text" role="alert" hidden></p>
+  </div>
+</section>
+</main>
+<footer class="site-footer rule">
+  <div class="wrap">
+    <div class="footer-cols">
+      <div>
+        <strong>Realtime Fetch</strong><br>
+        The live web, delivered as data.<br>
+        <a href="mailto:support@realtimefetch.com">support@realtimefetch.com</a>
+      </div>
+      <nav aria-label="Footer">
+        <a href="/docs">Docs</a>
+        <a href="/terms">Terms</a>
+        <a href="/#pricing">Pricing</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/account">Account</a>
+        <a href="/acceptable-use">Acceptable use</a>
+      </nav>
+    </div>
+    <p class="wordmark" aria-hidden="true">REALTIME FETCH</p>
+  </div>
+</footer>
+</body>
+</html>

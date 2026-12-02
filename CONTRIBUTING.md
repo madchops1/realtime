@@ -1,0 +1,62 @@
+# Contributing
+
+Thanks for helping. This page covers how the repository is laid out, how to run each part, and what
+a pull request should include.
+
+## Layout
+
+| Path | What it is | Stack |
+| --- | --- | --- |
+| `apps/api` | The scraping API and MCP server | TypeScript, Fastify, Playwright |
+| `apps/plugin` | The Claude Code plugin: a prompt hook and the MCP connection | Plain Node, no dependencies |
+| `apps/site` | realtimefetch.com: brochure site, docs, signup and account pages | Static HTML, CSS and JS, no build step |
+| `infra` | AWS CDK stack for the hosted service | TypeScript, CDK |
+| `examples` | Small runnable examples of calling the API | curl, Node, Python |
+
+## Run the API
+
+```sh
+cd apps/api
+npm install
+npx playwright-core install chromium-headless-shell
+npm run dev          # http://127.0.0.1:3040, no auth, no billing
+```
+
+See [SELF_HOST.md](SELF_HOST.md) for every setting.
+
+## Run the tests
+
+```sh
+cd apps/api
+npm test             # node:test, no network needed
+npm run typecheck
+```
+
+## Try the plugin against your local API
+
+```sh
+export REALTIME_API_URL="http://127.0.0.1:3040"
+claude --plugin-dir apps/plugin
+```
+
+Paste a URL into a prompt; the hook fetches it through your local server.
+
+## Preview the site
+
+The site is static. Serve the folder with anything that maps `/docs` to `docs.html`:
+
+```sh
+npx serve apps/site
+```
+
+## Pull requests
+
+- Keep a change to one concern. A scraper fix and a site copy change are two pull requests.
+- Add or update a test in `apps/api/test` when you change scraping, auth, limits or billing behaviour.
+- Run `npm test` and `npm run typecheck` in `apps/api` before opening the pull request.
+- If you change an API field, an error code or a plugin setting, update `apps/site/docs.html` and the README in the same pull request.
+- Do not commit secrets. Keys belong in your environment, never in the repository.
+
+## Reporting a security issue
+
+Email [support@realtimefetch.com](mailto:support@realtimefetch.com) instead of opening a public issue.

@@ -1,0 +1,49 @@
+{
+  "name": "realtime-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Realtime web scraping API + MCP server for LLM clients",
+  "type": "module",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "test": "node --import tsx --test test/*.test.ts",
+    "setup:stripe": "tsx scripts/stripe-setup.ts",
+    "setup:support": "tsx scripts/support-setup.ts",
+    "support:once": "tsx scripts/support-run.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@aws-sdk/client-dynamodb": "^3.1184.0",
+    "@aws-sdk/client-sqs": "^3.1184.0",
+    "@aws-sdk/client-ssm": "^3.1184.0",
+    "@aws-sdk/lib-dynamodb": "^3.1184.0",
+    "@fastify/aws-lambda": "^6.4.2",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@mozilla/readability": "^0.6.0",
+    "@sparticuz/chromium": "^158.0.0",
+    "fastify": "^5.12.8",
+    "ipaddr.js": "^2.5.0",
+    "linkedom": "^0.18.15",
+    "playwright-core": "^1.65.0",
+    "stripe": "^23.2.0",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2",
+    "undici": "^6.29.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.164",
+    "@types/node": "^20.19.43",
+    "@types/turndown": "^5.0.6",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

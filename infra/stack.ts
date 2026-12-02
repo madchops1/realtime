@@ -1,0 +1,333 @@
+// Everything Realtime Fetch runs on, in one stack: the scraping API (Lambda behind CloudFront),
+// accounts and usage (DynamoDB), billing hand-off (SQS -> Lambda -> Stripe) and the static site.
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import * as cdk from 'aws-cdk-lib';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
+import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
+import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as eventTargets from 'aws-cdk-lib/aws-events-targets';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
+import { NodejsFunction, OutputFormat, type BundlingOptions } from 'aws-cdk-lib/aws-lambda-nodejs';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import * as route53 from 'aws-cdk-lib/aws-route53';
+import * as targets from 'aws-cdk-lib/aws-route53-targets';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
+import type { Construct } from 'constructs';
+
+const DOMAIN = 'realtimefetch.com';
+const API_DOMAIN = `api.${DOMAIN}`;
+/** SSM Parameter Store path holding the service's secrets (Stripe's are written by `npm run setup:stripe`). */
+const SSM_PREFIX = '/realtimefetch';
+/** Hard ceiling on simultaneous scrapes, and so on what a runaway client can cost. */
+const MAX_CONCURRENT_SCRAPES = 100;
+
+const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
+
+class RealtimeFetchStack extends cdk.Stack {
+  constructor(scope: Construct, id: string, props: cdk.StackProps) {
+    super(scope, id, props);
+
+    const zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: DOMAIN });
+    const certificate = new acm.Certificate(this, 'Certificate', {
+      domainName: DOMAIN,
+      subjectAlternativeNames: [`www.${DOMAIN}`, API_DOMAIN],
+      validation: acm.CertificateValidation.fromDns(zone),
+    });
+
+    // ---------- Data ----------
+    const table = new dynamodb.Table(this, 'Table', {
+      partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'ttl',
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      // Customer accounts live here: never delete it with the stack.
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+    table.addGlobalSecondaryIndex({
+      indexName: 'byKeyHash',
+      partitionKey: { name: 'keyHash', type: dynamodb.AttributeType.STRING },
+    });
+
+    const usageDeadLetters = new sqs.Queue(this, 'UsageDeadLetters', {
+      retentionPeriod: cdk.Duration.days(14),
+      enforceSSL: true,
+    });
+    const usageQueue = new sqs.Queue(this, 'UsageQueue', {
+      visibilityTimeout: cdk.Duration.seconds(90),
+      retentionPeriod: cdk.Duration.days(14),
+      deadLetterQueue: { queue: usageDeadLetters, maxReceiveCount: 8 },
+      enforceSSL: true,
+    });
+    // A message here is a scrape that was delivered but never billed.
+    new cloudwatch.Alarm(this, 'UnbilledUsageAlarm', {
+      alarmDescription: 'Billable scrapes could not be reported to Stripe and are waiting in the dead-letter queue.',
+      metric: usageDeadLetters.metricApproximateNumberOfMessagesVisible({ period: cdk.Duration.minutes(5) }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
+    // ---------- Functions ----------
+    const bundling: BundlingOptions = {
+      format: OutputFormat.ESM,
+      target: 'node22',
+      mainFields: ['module', 'main'],
+      // Several bundled dependencies are CommonJS and expect these globals.
+      banner: [
+        "import { createRequire as __createRequire } from 'node:module';",
+        "import { fileURLToPath as __fileURLToPath } from 'node:url';",
+        "import { dirname as __pathDirname } from 'node:path';",
+        'const require = __createRequire(import.meta.url);',
+        'const __filename = __fileURLToPath(import.meta.url);',
+        'const __dirname = __pathDirname(__filename);',
+      ].join(' '),
+    };
+    const common = {
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.X86_64,
+      depsLockFilePath: path('../apps/api/package-lock.json'),
+      projectRoot: path('../apps/api'),
+    };
+    const readSecrets = new iam.PolicyStatement({
+      actions: ['ssm:GetParametersByPath'],
+      resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: SSM_PREFIX.slice(1) })],
+    });
+
+    const api = new NodejsFunction(this, 'Api', {
+      ...common,
+      // The hosted service keeps a few extensions outside the open-source repository. When that
+      // folder is present its entry point wraps the public one; without it this deploys the public API.
+      entry: existsSync(path('../apps/api/private/lambda.ts'))
+        ? path('../apps/api/private/lambda.ts')
+        : path('../apps/api/src/lambda.ts'),
+      description: 'Realtime Fetch API: scraping, accounts and billing endpoints',
+      memorySize: 2048,
+      timeout: cdk.Duration.seconds(60),
+      reservedConcurrentExecutions: MAX_CONCURRENT_SCRAPES,
+      logGroup: new logs.LogGroup(this, 'ApiLogs', { retention: logs.RetentionDays.ONE_MONTH }),
+      // Chromium for Lambda and Playwright load files from disk at runtime, so they cannot be bundled.
+      bundling: { ...bundling, nodeModules: ['playwright-core', '@sparticuz/chromium'] },
+      environment: {
+        TABLE_NAME: table.tableName,
+        USAGE_QUEUE_URL: usageQueue.queueUrl,
+        SSM_PREFIX,
+        SITE_URL: `https://${DOMAIN}`,
+        // The OAuth issuer: must be the address MCP clients connect to, not the Function URL.
+        API_URL: `https://${API_DOMAIN}`,
+        DEFAULT_TIMEOUT_MS: '45000',
+        MAX_TIMEOUT_MS: '55000',
+      },
+    });
+    table.grantReadWriteData(api);
+    usageQueue.grantSendMessages(api);
+    api.addToRolePolicy(readSecrets);
+
+    const reporter = new NodejsFunction(this, 'UsageReporter', {
+      ...common,
+      entry: path('../apps/api/src/usageReporter.ts'),
+      description: 'Realtime Fetch: reports billable scrapes to Stripe',
+      memorySize: 256,
+      timeout: cdk.Duration.seconds(30),
+      logGroup: new logs.LogGroup(this, 'UsageReporterLogs', { retention: logs.RetentionDays.ONE_MONTH }),
+      bundling,
+      environment: { SSM_PREFIX },
+    });
+    reporter.addToRolePolicy(readSecrets);
+    reporter.addEventSource(
+      new SqsEventSource(usageQueue, {
+        batchSize: 10,
+        maxBatchingWindow: cdk.Duration.seconds(5),
+        reportBatchItemFailures: true,
+      }),
+    );
+
+    // ---------- Support inbox ----------
+    // Answers mail sent to support@ (Google Workspace, reached through the Gmail API). It does nothing
+    // until `npm run setup:support` has stored its credentials, and only drafts until support-mode is `send`.
+    const support = new NodejsFunction(this, 'SupportResponder', {
+      ...common,
+      entry: path('../apps/api/src/supportResponder.ts'),
+      description: 'Realtime Fetch: answers mail in the support inbox',
+      memorySize: 512,
+      timeout: cdk.Duration.minutes(5),
+      // One run at a time, so two runs can never answer the same message.
+      reservedConcurrentExecutions: 1,
+      logGroup: new logs.LogGroup(this, 'SupportResponderLogs', { retention: logs.RetentionDays.THREE_MONTHS }),
+      bundling,
+      environment: {
+        TABLE_NAME: table.tableName,
+        SSM_PREFIX,
+        SITE_URL: `https://${DOMAIN}`,
+        SUPPORT_ADDRESS: `support@${DOMAIN}`,
+      },
+    });
+    table.grantReadWriteData(support);
+    support.addToRolePolicy(readSecrets);
+    new events.Rule(this, 'SupportSchedule', {
+      description: 'Checks the support inbox for new mail',
+      schedule: events.Schedule.rate(cdk.Duration.minutes(2)),
+      // The next tick is the retry.
+      targets: [new eventTargets.LambdaFunction(support, { retryAttempts: 0 })],
+    });
+    // Mail that errors stays unread and unlabelled in the inbox, so nothing is lost while this is firing.
+    new cloudwatch.Alarm(this, 'SupportResponderAlarm', {
+      alarmDescription: 'The support responder is failing: customer mail is not being answered automatically.',
+      metric: support.metricErrors({ period: cdk.Duration.minutes(10) }),
+      threshold: 3,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
+    // ---------- API edge: api.realtimefetch.com ----------
+    // A Function URL rather than API Gateway, whose 30 second cap is too short for protected pages.
+    const apiUrl = api.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
+    // Lambda Function URLs rename WWW-Authenticate to x-amzn-remapped-www-authenticate, and edge
+    // functions do not run on 4xx responses. MCP clients read the real header on a 401 to find the
+    // OAuth sign-in, so CloudFront adds it to every /mcp response (clients ignore it on a 200).
+    const mcpAuthHeader = new cloudfront.ResponseHeadersPolicy(this, 'McpAuthHeader', {
+      comment: 'Points MCP clients at the OAuth metadata',
+      customHeadersBehavior: {
+        customHeaders: [
+          {
+            header: 'WWW-Authenticate',
+            value: `Bearer resource_metadata="https://${API_DOMAIN}/.well-known/oauth-protected-resource/mcp"`,
+            override: true,
+          },
+        ],
+      },
+    });
+    const apiBehavior = {
+      origin: new origins.FunctionUrlOrigin(apiUrl, { readTimeout: cdk.Duration.seconds(60) }),
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+      cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+      originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+    };
+    const apiDistribution = new cloudfront.Distribution(this, 'ApiDistribution', {
+      comment: 'Realtime Fetch API',
+      domainNames: [API_DOMAIN],
+      certificate,
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
+      defaultBehavior: apiBehavior,
+      additionalBehaviors: { '/mcp': { ...apiBehavior, responseHeadersPolicy: mcpAuthHeader } },
+    });
+    new route53.ARecord(this, 'ApiAlias', {
+      zone,
+      recordName: API_DOMAIN,
+      target: route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(apiDistribution)),
+    });
+    new route53.AaaaRecord(this, 'ApiAliasV6', {
+      zone,
+      recordName: API_DOMAIN,
+      target: route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(apiDistribution)),
+    });
+
+    // ---------- Site: realtimefetch.com ----------
+    const siteBucket = new s3.Bucket(this, 'SiteBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+    // Sends www to the bare domain and maps clean URLs (/docs) onto files (/docs.html).
+    const rewrite = new cloudfront.Function(this, 'SiteRewrite', {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`
+function handler(event) {
+  var request = event.request;
+  var host = request.headers.host ? request.headers.host.value : '';
+  if (host.indexOf('www.') === 0) {
+    return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: 'https://${DOMAIN}' + request.uri } } };
+  }
+  var uri = request.uri;
+  if (uri.charAt(uri.length - 1) === '/') request.uri = uri + 'index.html';
+  else if (uri.lastIndexOf('.') <= uri.lastIndexOf('/')) request.uri = uri + '.html';
+  return request;
+}`),
+    });
+    const siteDistribution = new cloudfront.Distribution(this, 'SiteDistribution', {
+      comment: 'Realtime Fetch site',
+      domainNames: [DOMAIN, `www.${DOMAIN}`],
+      certificate,
+      defaultRootObject: 'index.html',
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
+      defaultBehavior: {
+        origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
+        functionAssociations: [{ function: rewrite, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
+      },
+      // The private bucket answers 403 for a missing object.
+      errorResponses: [403, 404].map((httpStatus) => ({
+        httpStatus,
+        responseHttpStatus: 404,
+        responsePagePath: '/404.html',
+        ttl: cdk.Duration.minutes(5),
+      })),
+    });
+    for (const recordName of [DOMAIN, `www.${DOMAIN}`]) {
+      const target = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(siteDistribution));
+      new route53.ARecord(this, `SiteAlias-${recordName}`, { zone, recordName, target });
+      new route53.AaaaRecord(this, `SiteAliasV6-${recordName}`, { zone, recordName, target });
+    }
+    // Email for support@ is hosted on Google Workspace. Route 53 allows one TXT
+    // record set per name, so the SPF policy and Google's domain verification
+    // token (from the Workspace setup wizard) have to live in the same record.
+    const googleSiteVerification = 'google-site-verification=3MQdpluL2qF5t-0SjJcD4MZ6r7VU5YrilkjgtxnbGpA';
+    // Both records were first created by hand in Route 53 (same values, TTL 1800),
+    // so deleteExisting lets the first deploy take them over instead of failing.
+    new route53.MxRecord(this, 'GoogleWorkspaceMx', {
+      zone,
+      deleteExisting: true,
+      values: [{ priority: 1, hostName: 'smtp.google.com' }],
+    });
+    new route53.TxtRecord(this, 'ApexTxt', {
+      zone,
+      deleteExisting: true,
+      values: ['v=spf1 include:_spf.google.com ~all', googleSiteVerification].filter(Boolean),
+    });
+
+    new route53.TxtRecord(this, 'GoogleDkim', {
+      zone,
+      recordName: 'google._domainkey',
+      deleteExisting: true,
+      values: ['v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1ytIskp6mESHwhJZYUFnK0FbschJH9/OYWZoUzOWX+1pJlfkOutZgoN53bFe+UDQ+G91R9NjChCrbHZGIB0leDiakP5YU4C4NDGFL1/QTRAnn9A4e2ONmDRhOkYQ8i2V+dyJEQ/XaxHhM8YNw6kwW9dnkqDCZkuGZGbMTumAy3ri5K0J3XsGVCP12xiklB4ozx2+5m1nLBdhina8SIL9WL1uDIc1AB542T6RhsVghpYusqQura27YF/pRNfdhmCs3gWCtFXpVyJbXq0+uzH5tH6rzu0d/tLfmhYncrtmBmU8x1Lt6BCBH/C2GwIreICYH69wl4GTaeGI7bVImJw97wIDAQAB'],
+    });
+    // Monitoring-only policy; tighten to quarantine/reject once DKIM is confirmed passing.
+    new route53.TxtRecord(this, 'Dmarc', {
+      zone,
+      recordName: '_dmarc',
+      deleteExisting: true,
+      values: ['v=DMARC1; p=none'],
+    });
+
+    new s3deploy.BucketDeployment(this, 'SiteDeployment', {
+      sources: [s3deploy.Source.asset(path('../apps/site'))],
+      destinationBucket: siteBucket,
+      distribution: siteDistribution,
+      distributionPaths: ['/*'],
+    });
+
+    new cdk.CfnOutput(this, 'SiteUrl', { value: `https://${DOMAIN}` });
+    new cdk.CfnOutput(this, 'ApiUrl', { value: `https://${API_DOMAIN}` });
+    new cdk.CfnOutput(this, 'ApiFunctionUrl', { value: apiUrl.url });
+    new cdk.CfnOutput(this, 'ApiFunctionName', { value: api.functionName });
+    new cdk.CfnOutput(this, 'TableName', { value: table.tableName });
+  }
+}
+
+const app = new cdk.App();
+new RealtimeFetchStack(app, 'RealtimeFetch', {
+  env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: 'us-east-1' },
+  description: 'Realtime Fetch: scraping API, billing pipeline and site',
+});

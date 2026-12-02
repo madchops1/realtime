@@ -1,0 +1,284 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { browserFetch } from './browser.js';
+import { config } from './config.js';
+import { extract, type PageMetadata } from './extract.js';
+import { httpFetch, type FetchedPage } from './fetcher.js';
+import { getFallback } from './fallback.js';
+import { findBlockedError } from './ssrf.js';
+
+export const FORMATS = ['markdown', 'html', 'rawHtml', 'links'] as const;
+
+export const scrapeRequestSchema = z.object({
+  url: z.string().url(),
+  /** Which representations to return. */
+  formats: z.array(z.enum(FORMATS)).min(1).default(['markdown']),
+  /**
+   * auto: plain HTTP first, then a headless browser if the page looks empty.
+   * always: skip plain HTTP. never: plain HTTP only.
+   */
+  render: z.enum(['auto', 'always', 'never']).default('auto'),
+  /** Strip navigation, footers and other page chrome. */
+  onlyMainContent: z.boolean().default(true),
+  /** Extra milliseconds to wait after load when rendering in the browser. */
+  waitFor: z.number().int().min(0).max(15_000).default(0),
+  /** Overall time budget in milliseconds. Defaults to, and is capped by, the server's configured budget. */
+  timeout: z.number().int().min(1_000).max(60_000).optional(),
+  /** Accept a cached copy up to this many seconds old. 0 forces a fresh fetch. */
+  maxAge: z.number().int().min(0).optional(),
+  headers: z.record(z.string(), z.string()).optional(),
+});
+
+export type ScrapeRequest = z.input<typeof scrapeRequestSchema>;
+
+/** `http`, `browser`, or the label of the deployment's fallback tier. */
+export type RenderedWith = string;
+
+export interface ScrapeResult {
+  url: string;
+  finalUrl: string;
+  statusCode: number;
+  contentType: string;
+  renderedWith: RenderedWith;
+  fetchedAt: string;
+  cached: boolean;
+  elapsedMs: number;
+  metadata: PageMetadata;
+  markdown?: string;
+  html?: string;
+  rawHtml?: string;
+  links?: string[];
+}
+
+/** Everything we keep per page; a response is a projection of this onto the requested formats. */
+interface FullResult extends Omit<ScrapeResult, 'cached' | 'elapsedMs'> {
+  markdown: string;
+  html: string;
+  rawHtml: string;
+  links: string[];
+}
+
+export class ScrapeError extends Error {
+  constructor(
+    public readonly code: 'URL_BLOCKED' | 'BLOCKED' | 'TIMEOUT' | 'UNSUPPORTED_CONTENT' | 'FETCH_FAILED',
+    message: string,
+    public readonly httpStatus: number,
+  ) {
+    super(message);
+    this.name = 'ScrapeError';
+  }
+}
+
+const cache = new Map<string, { at: number; value: FullResult }>();
+const inFlight = new Map<string, Promise<FullResult>>();
+
+/** Statuses where a real browser sometimes succeeds after plain HTTP was refused. */
+const RETRY_IN_BROWSER_STATUSES = new Set([401, 403, 406, 429, 503]);
+/** A page with less text than this after extraction probably needs JavaScript. */
+const THIN_CONTENT_CHARS = 200;
+/** Caps per tier, so one slow tier cannot use the whole budget when a later tier could still succeed. */
+const HTTP_TIER_MAX_MS = 15_000;
+const BROWSER_TIER_MAX_MS = 20_000;
+/** Not worth starting the fallback tier with less time than this left. */
+const FALLBACK_MIN_MS = 4_000;
+
+export async function scrape(input: ScrapeRequest): Promise<ScrapeResult> {
+  const req = scrapeRequestSchema.parse(input);
+  const started = Date.now();
+  const key = createHash('sha256')
+    .update(JSON.stringify([req.url, req.render, req.onlyMainContent, req.waitFor, req.headers ?? null]))
+    .digest('hex');
+
+  const maxAgeMs = (req.maxAge ?? config.cacheTtlSeconds) * 1000;
+  const hit = cache.get(key);
+  let full: FullResult;
+  let cached = false;
+  if (hit && Date.now() - hit.at < maxAgeMs) {
+    full = hit.value;
+    cached = true;
+  } else {
+    // Identical concurrent requests (e.g. the prompt hook and a tool call) share one fetch.
+    let pending = inFlight.get(key);
+    if (!pending) {
+      pending = fetchAndExtract(req).finally(() => inFlight.delete(key));
+      inFlight.set(key, pending);
+    }
+    full = await pending;
+    remember(key, full);
+  }
+
+  const result: ScrapeResult = {
+    url: full.url,
+    finalUrl: full.finalUrl,
+    statusCode: full.statusCode,
+    contentType: full.contentType,
+    renderedWith: full.renderedWith,
+    fetchedAt: full.fetchedAt,
+    cached,
+    elapsedMs: Date.now() - started,
+    metadata: full.metadata,
+  };
+  for (const format of req.formats) {
+    if (format === 'links') result.links = full.links;
+    else result[format] = full[format];
+  }
+  return result;
+}
+
+function remember(key: string, value: FullResult): void {
+  cache.delete(key);
+  cache.set(key, { at: Date.now(), value });
+  while (cache.size > config.cacheMaxEntries) {
+    cache.delete(cache.keys().next().value as string);
+  }
+}
+
+export function clearCache(): void {
+  cache.clear();
+}
+
+type Parsed = z.output<typeof scrapeRequestSchema>;
+
+async function fetchAndExtract(req: Parsed): Promise<FullResult> {
+  const budget = Math.min(req.timeout ?? config.defaultTimeoutMs, config.maxTimeoutMs);
+  const deadline = Date.now() + budget;
+  const remaining = () => Math.max(1_000, deadline - Date.now());
+  /** Errors that no other tier can fix. */
+  const rethrowIfFinal = (err: unknown) => {
+    if (findBlockedError(err)) throw toScrapeError(err);
+    if (err instanceof ScrapeError && err.code === 'UNSUPPORTED_CONTENT') throw err;
+  };
+
+  let best: FullResult | undefined;
+  let lastError: unknown;
+
+  // Tier 1: plain HTTP. Fast and enough for most pages.
+  if (req.render !== 'always') {
+    try {
+      const page = await httpFetch(req.url, {
+        timeoutMs: req.render === 'never' ? remaining() : Math.min(remaining(), HTTP_TIER_MAX_MS),
+        headers: req.headers,
+      });
+      best = build(req, page, 'http');
+    } catch (err) {
+      rethrowIfFinal(err);
+      lastError = err;
+    }
+  }
+  if (req.render === 'never') {
+    if (!best) throw toScrapeError(lastError);
+    return best;
+  }
+
+  // A deployment may add a last tier for pages these two cannot read; see fallback.ts.
+  const fallback = getFallback();
+  const fallbackReady = fallback ? await fallback.ready() : false;
+  const assess = (page: FullResult) => fallback?.assess(page);
+  const httpVerdict = best && assess(best);
+  // A page refused outright would be refused to our own browser too, so skip straight to the fallback.
+  let needsFallback = httpVerdict === 'refused';
+  const needsBrowser =
+    !needsFallback &&
+    (!best ||
+      req.render === 'always' ||
+      RETRY_IN_BROWSER_STATUSES.has(best.statusCode) ||
+      (isHtml(best.contentType) && best.markdown.length < THIN_CONTENT_CHARS));
+
+  // Tier 2: our own headless browser, for pages that need JavaScript.
+  if (needsBrowser) {
+    try {
+      const page = await browserFetch(req.url, {
+        timeoutMs: fallbackReady ? Math.min(remaining(), BROWSER_TIER_MAX_MS) : remaining(),
+        waitForMs: req.waitFor,
+        headers: req.headers,
+      });
+      const rendered = build(req, page, 'browser');
+      if (assess(rendered)) {
+        needsFallback = true;
+        best ??= rendered;
+      } else if (
+        !best ||
+        httpVerdict ||
+        req.render === 'always' ||
+        rendered.markdown.length >= best.markdown.length
+      ) {
+        // Otherwise keep the plain HTTP result: the browser did not actually produce more.
+        best = rendered;
+      }
+    } catch (err) {
+      rethrowIfFinal(err);
+      // Both tiers failed outright. Unless the host simply does not exist, the fallback may still reach it.
+      const noSuchHost = /ENOTFOUND|ERR_NAME_NOT_RESOLVED/.test(`${describe(lastError)} ${describe(err)}`);
+      if (!best && !noSuchHost) needsFallback = true;
+      lastError ??= err;
+    }
+  }
+
+  // Tier 3: the deployment's fallback tier, when there is one.
+  if (fallback && needsFallback && fallbackReady && deadline - Date.now() >= FALLBACK_MIN_MS) {
+    try {
+      const page = await fallback.fetch(req.url, { timeoutMs: remaining() });
+      const fetched = build(req, page, fallback.label);
+      if (!best || !assess(fetched)) best = fetched;
+    } catch (err) {
+      rethrowIfFinal(err);
+      lastError = err;
+    }
+  }
+
+  if (!best) throw toScrapeError(lastError);
+  if (assess(best) === 'refused') {
+    throw new ScrapeError('BLOCKED', 'The site refused this request', 502);
+  }
+  return best;
+}
+
+const isHtml = (contentType: string) => /html|xhtml/i.test(contentType) || contentType === '';
+
+function build(req: Parsed, page: FetchedPage, renderedWith: RenderedWith): FullResult {
+  const base = {
+    url: req.url,
+    finalUrl: page.finalUrl,
+    statusCode: page.status,
+    contentType: page.contentType,
+    renderedWith,
+    fetchedAt: new Date().toISOString(),
+    rawHtml: page.body,
+  };
+
+  if (isHtml(page.contentType)) {
+    const extracted = extract(page.body, page.finalUrl, { onlyMainContent: req.onlyMainContent });
+    return { ...base, ...extracted };
+  }
+  if (/json/i.test(page.contentType)) {
+    return { ...base, markdown: '```json\n' + page.body + '\n```', html: '', links: [], metadata: {} };
+  }
+  if (/^text\/|xml|javascript|yaml|csv/i.test(page.contentType)) {
+    return { ...base, markdown: page.body, html: '', links: [], metadata: {} };
+  }
+  throw new ScrapeError(
+    'UNSUPPORTED_CONTENT',
+    `Cannot convert content type "${page.contentType}" to text yet`,
+    415,
+  );
+}
+
+function toScrapeError(err: unknown): ScrapeError {
+  if (err instanceof ScrapeError) return err;
+  const blocked = findBlockedError(err);
+  if (blocked) return new ScrapeError('URL_BLOCKED', blocked.message, 400);
+  const name = (err as Error)?.name ?? '';
+  const message = describe(err);
+  if (name === 'TimeoutError' || name === 'AbortError' || /timeout/i.test(message)) {
+    return new ScrapeError('TIMEOUT', `Timed out fetching the page: ${message}`, 504);
+  }
+  return new ScrapeError('FETCH_FAILED', message, 502);
+}
+
+/** fetch() reports "fetch failed" and hides the useful part in `cause`. */
+function describe(err: unknown): string {
+  const e = err as { message?: string; cause?: { message?: string; code?: string } };
+  const cause = e?.cause?.message || e?.cause?.code;
+  const message = (e?.message ?? String(err)).split('\n')[0];
+  return cause ? `${message}: ${cause}` : message;
+}

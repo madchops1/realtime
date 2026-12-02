@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your API key — Realtime Fetch</title>
+<meta name="description" content="Your Realtime Fetch API key.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1b3bff">
+<meta property="og:title" content="Your API key — Realtime Fetch">
+<meta property="og:description" content="Your Realtime Fetch API key.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<script src="/config.js" defer></script>
+<script src="/app.js" defer></script>
+<script src="/welcome.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/"><svg viewBox="0 0 30 30" aria-hidden="true" focusable="false"><rect class="mark-bg" width="30" height="30" rx="7"/><path class="mark-fg" d="M7 8h3v3H7zM10 11h3v3h-3zM13 14h3v3h-3zM10 17h3v3h-3zM7 20h3v3H7zM17 20h7v3h-7z"/></svg><span>Realtime<b>Fetch</b></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#install">Install</a>
+      <a href="/docs">Docs</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/account">Account</a>
+      <button type="button" class="btn btn-primary btn-sm" data-checkout>Get an API key</button>
+    </nav>
+  </div>
+</header>
+<p id="checkout-error" class="wrap error-text" role="alert" hidden></p>
+<main id="main">
+<div class="wrap narrow page">
+  <div id="state-loading" aria-live="polite">
+    <h1>Setting up your account</h1>
+    <p class="muted"><span class="spinner" aria-hidden="true"></span>Confirming your checkout and creating your API key…</p>
+  </div>
+
+  <div id="state-missing" hidden>
+    <h1>Nothing to show here</h1>
+    <p>This page shows your API key right after checkout, and it needs the link Stripe sends you back with. It looks like you arrived without one.</p>
+    <ul>
+      <li>If you have not signed up yet, choose <em>Get an API key</em> above.</li>
+      <li>If you already have a key, manage it on the <a href="/account">account page</a>.</li>
+    </ul>
+  </div>
+
+  <div id="state-error" hidden>
+    <h1>We could not load your key</h1>
+    <div class="notice notice-error" role="alert"><p id="error-message"></p></div>
+    <p>If your checkout completed, your key has not been lost: it is created the first time this page loads successfully.</p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" id="retry">Try again</button>
+      <a class="btn btn-secondary" href="mailto:support@realtimefetch.com">Email support</a>
+    </div>
+  </div>
+
+  <div id="state-issued-before" hidden>
+    <h1>Your key was already shown</h1>
+    <p>The API key for <strong data-email></strong> was shown the first time this page was opened, and it cannot be shown again. It starts with <code data-prefix></code>.</p>
+    <ul>
+      <li>If you saved it, you are all set. The <a href="/docs">docs</a> have the next steps.</li>
+      <li>If you still have it but want a new one, rotate it on the <a href="/account">account page</a>.</li>
+      <li>If you did not save it, email <a href="mailto:support@realtimefetch.com">support@realtimefetch.com</a> from the address above and we will help.</li>
+    </ul>
+  </div>
+
+  <div id="state-key" hidden>
+    <p class="eyebrow">You're in</p>
+    <h1>Here is your API key</h1>
+    <p class="muted">Signed up as <strong data-email></strong>.</p>
+    <div class="key-box">
+      <code id="api-key" aria-label="Your API key"></code>
+      <button type="button" class="btn btn-primary btn-sm" id="copy-key">Copy key</button>
+    </div>
+    <div class="notice notice-warn" role="note">
+      <p><strong>Store it now. We cannot show it again.</strong> Put it in a password manager or your environment before you leave this page. If it is ever lost or leaked, you can rotate it on the <a href="/account">account page</a> while you still have it.</p>
+    </div>
+
+    <h2 style="margin-top:2.5rem">Next steps</h2>
+    <h3>1. Put the key in your environment</h3>
+    <p>Add this to your shell profile, with your key in place of the placeholder:</p>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>export REALTIME_API_KEY="rt_live_..."</code></pre></div>
+    <h3>2. Test it</h3>
+    <div class="code"><div class="code-head"><span>curl</span></div><pre><code>curl https://api.realtimefetch.com/v1/scrape \
+  -H "Authorization: Bearer $REALTIME_API_KEY" \
+  -H "content-type: application/json" \
+  -d '{"url": "https://example.com"}'</code></pre></div>
+    <h3>3. Add the Claude Code plugin (optional)</h3>
+    <p>With <code>REALTIME_API_KEY</code> set, start Claude Code and run:</p>
+    <div class="code"><div class="code-head"><span>Claude Code</span></div><pre><code>/plugin marketplace add madchops1/realtime
+/plugin install realtime@realtime</code></pre></div>
+    <p>After that, any URL you paste in a prompt is fetched and added to context.</p>
+    <div class="btn-row" style="margin-top:1.5rem">
+      <a class="btn btn-secondary" href="/docs">Read the docs</a>
+      <a class="btn btn-secondary" href="/account">Go to your account</a>
+    </div>
+  </div>
+
+  <noscript><div class="notice notice-error"><p>This page needs JavaScript to fetch your API key. Enable it and reload.</p></div></noscript>
+</div>
+</main>
+<footer class="site-footer rule">
+  <div class="wrap">
+    <div class="footer-cols">
+      <div>
+        <strong>Realtime Fetch</strong><br>
+        The live web, delivered as data.<br>
+        <a href="mailto:support@realtimefetch.com">support@realtimefetch.com</a>
+      </div>
+      <nav aria-label="Footer">
+        <a href="/docs">Docs</a>
+        <a href="/terms">Terms</a>
+        <a href="/#pricing">Pricing</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/account">Account</a>
+        <a href="/acceptable-use">Acceptable use</a>
+      </nav>
+    </div>
+    <p class="wordmark" aria-hidden="true">REALTIME FETCH</p>
+  </div>
+</footer>
+</body>
+</html>

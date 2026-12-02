@@ -1,0 +1,11 @@
+{
+  "name": "realtime",
+  "description": "Reads web pages in realtime with Realtime Fetch: URLs in your prompt are scraped to markdown and added to context, and a scrape tool is available for anything else. Needs an API key from realtimefetch.com in REALTIME_API_KEY.",
+  "version": "1.0.0",
+  "author": {
+    "name": "madchops1"
+  },
+  "repository": "https://github.com/madchops1/realtime",
+  "license": "MIT",
+  "homepage": "https://realtimefetch.com"
+}

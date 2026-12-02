@@ -1,0 +1,13 @@
+{
+  "name": "realtime",
+  "owner": {
+    "name": "madchops1"
+  },
+  "plugins": [
+    {
+      "name": "realtime",
+      "source": "./apps/plugin",
+      "description": "Realtime Fetch: URLs in prompts are fetched automatically as clean markdown, plus a scrape tool for any other page. JavaScript-rendered pages included."
+    }
+  ]
+}
