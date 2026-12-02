@@ -55,17 +55,8 @@ export const config = {
   /** Stripe Billing Meter event name. */
   meterEventName: env.STRIPE_METER_EVENT ?? 'scrape',
 
-  // --- Support responder (hosted service only): answers mail sent to the support address. ---
-  /** Only mail addressed to this address is handled, and replies are sent from it. */
+  /** Where customers are told to write. */
   supportAddress: (env.SUPPORT_ADDRESS ?? 'support@realtimefetch.com').toLowerCase(),
-  supportModel: env.SUPPORT_MODEL ?? 'claude-opus-5-5',
-  /** Messages handled per run; the rest wait for the next one. */
-  supportMaxPerRun: int(env.SUPPORT_MAX_PER_RUN, 10),
-  /** After this many automatic replies in one thread, a person takes over. */
-  supportMaxRepliesPerThread: int(env.SUPPORT_MAX_REPLIES_PER_THREAD, 3),
-  /** Automatic replies per sender per day (UTC), and in total: a brake on mail loops and floods. */
-  supportMaxRepliesPerSenderPerDay: int(env.SUPPORT_MAX_REPLIES_PER_SENDER_PER_DAY, 5),
-  supportMaxRepliesPerDay: int(env.SUPPORT_MAX_REPLIES_PER_DAY, 200),
 };
 
 export const isLoopbackHost = (host: string) =>

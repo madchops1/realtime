@@ -176,4 +176,8 @@ part and what a pull request should include.
 
 ## License
 
-The Claude Code plugin in `apps/plugin` is MIT licensed.
+Realtime Fetch is licensed under the [GNU Affero General Public License v3.0](LICENSE). If you run a
+modified version as a network service, the AGPL asks you to offer its source to your users.
+
+The Claude Code plugin in [`apps/plugin`](apps/plugin) is [MIT licensed](apps/plugin/LICENSE), so it
+can be bundled and redistributed freely.

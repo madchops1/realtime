@@ -8,8 +8,6 @@ import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
-import * as events from 'aws-cdk-lib/aws-events';
-import * as eventTargets from 'aws-cdk-lib/aws-events-targets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
@@ -30,6 +28,13 @@ const SSM_PREFIX = '/realtimefetch';
 const MAX_CONCURRENT_SCRAPES = 100;
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
+
+// The hosted service keeps a few extensions outside the open-source repository. When that folder is
+// present it can add resources of its own to the stack; without it the stack is the public service.
+const hostedInfra = new URL('../apps/api/private/infra.ts', import.meta.url);
+const hosted: { addResources(context: Record<string, unknown>): void } | undefined = existsSync(fileURLToPath(hostedInfra))
+  ? await import(hostedInfra.href)
+  : undefined;
 
 class RealtimeFetchStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: cdk.StackProps) {
@@ -130,6 +135,8 @@ class RealtimeFetchStack extends cdk.Stack {
     table.grantReadWriteData(api);
     usageQueue.grantSendMessages(api);
     api.addToRolePolicy(readSecrets);
+    // The operator's finance page reads this account's monthly bill. Cost Explorer has no resource-level permissions.
+    api.addToRolePolicy(new iam.PolicyStatement({ actions: ['ce:GetCostAndUsage'], resources: ['*'] }));
 
     const reporter = new NodejsFunction(this, 'UsageReporter', {
       ...common,
@@ -149,44 +156,6 @@ class RealtimeFetchStack extends cdk.Stack {
         reportBatchItemFailures: true,
       }),
     );
-
-    // ---------- Support inbox ----------
-    // Answers mail sent to support@ (Google Workspace, reached through the Gmail API). It does nothing
-    // until `npm run setup:support` has stored its credentials, and only drafts until support-mode is `send`.
-    const support = new NodejsFunction(this, 'SupportResponder', {
-      ...common,
-      entry: path('../apps/api/src/supportResponder.ts'),
-      description: 'Realtime Fetch: answers mail in the support inbox',
-      memorySize: 512,
-      timeout: cdk.Duration.minutes(5),
-      // One run at a time, so two runs can never answer the same message.
-      reservedConcurrentExecutions: 1,
-      logGroup: new logs.LogGroup(this, 'SupportResponderLogs', { retention: logs.RetentionDays.THREE_MONTHS }),
-      bundling,
-      environment: {
-        TABLE_NAME: table.tableName,
-        SSM_PREFIX,
-        SITE_URL: `https://${DOMAIN}`,
-        SUPPORT_ADDRESS: `support@${DOMAIN}`,
-      },
-    });
-    table.grantReadWriteData(support);
-    support.addToRolePolicy(readSecrets);
-    new events.Rule(this, 'SupportSchedule', {
-      description: 'Checks the support inbox for new mail',
-      schedule: events.Schedule.rate(cdk.Duration.minutes(2)),
-      // The next tick is the retry.
-      targets: [new eventTargets.LambdaFunction(support, { retryAttempts: 0 })],
-    });
-    // Mail that errors stays unread and unlabelled in the inbox, so nothing is lost while this is firing.
-    new cloudwatch.Alarm(this, 'SupportResponderAlarm', {
-      alarmDescription: 'The support responder is failing: customer mail is not being answered automatically.',
-      metric: support.metricErrors({ period: cdk.Duration.minutes(10) }),
-      threshold: 3,
-      evaluationPeriods: 1,
-      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
-      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-    });
 
     // ---------- API edge: api.realtimefetch.com ----------
     // A Function URL rather than API Gateway, whose 30 second cap is too short for protected pages.
@@ -312,10 +281,26 @@ function handler(event) {
     });
 
     new s3deploy.BucketDeployment(this, 'SiteDeployment', {
-      sources: [s3deploy.Source.asset(path('../apps/site'))],
+      // The operator pages live with the private hosted extensions and are added when that folder exists.
+      sources: [
+        s3deploy.Source.asset(path('../apps/site')),
+        ...(existsSync(path('../apps/api/private/site')) ? [s3deploy.Source.asset(path('../apps/api/private/site'))] : []),
+      ],
       destinationBucket: siteBucket,
       distribution: siteDistribution,
       distributionPaths: ['/*'],
+    });
+
+    hosted?.addResources({
+      stack: this,
+      stackModuleUrl: import.meta.url,
+      domain: DOMAIN,
+      ssmPrefix: SSM_PREFIX,
+      table,
+      api,
+      common,
+      bundling,
+      readSecrets,
     });
 
     new cdk.CfnOutput(this, 'SiteUrl', { value: `https://${DOMAIN}` });

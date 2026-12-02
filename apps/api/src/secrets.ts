@@ -17,14 +17,6 @@ export interface Secrets {
   googleClientSecret?: string;
   githubClientId?: string;
   githubClientSecret?: string;
-  /** Claude API key for the support responder. */
-  anthropicApiKey?: string;
-  /** OAuth client and refresh token for the support mailbox (written by `npm run setup:support`). */
-  supportGoogleClientId?: string;
-  supportGoogleClientSecret?: string;
-  supportGoogleRefreshToken?: string;
-  /** `send`, `draft` or `off`. Unset or anything else is treated as `draft`. */
-  supportMode?: string;
 }
 
 const PARAMETER_NAMES: Record<string, Exclude<keyof Secrets, 'extra'>> = {
@@ -36,11 +28,6 @@ const PARAMETER_NAMES: Record<string, Exclude<keyof Secrets, 'extra'>> = {
   'google-client-secret': 'googleClientSecret',
   'github-client-id': 'githubClientId',
   'github-client-secret': 'githubClientSecret',
-  'anthropic-api-key': 'anthropicApiKey',
-  'support-google-client-id': 'supportGoogleClientId',
-  'support-google-client-secret': 'supportGoogleClientSecret',
-  'support-google-refresh-token': 'supportGoogleRefreshToken',
-  'support-mode': 'supportMode',
 };
 
 /** Short enough that a newly stored secret is picked up without a redeploy. */
@@ -61,11 +48,6 @@ function fromEnv(): Secrets {
     googleClientSecret: env.GOOGLE_CLIENT_SECRET || undefined,
     githubClientId: env.GITHUB_CLIENT_ID || undefined,
     githubClientSecret: env.GITHUB_CLIENT_SECRET || undefined,
-    anthropicApiKey: env.ANTHROPIC_API_KEY || undefined,
-    supportGoogleClientId: env.SUPPORT_GOOGLE_CLIENT_ID || undefined,
-    supportGoogleClientSecret: env.SUPPORT_GOOGLE_CLIENT_SECRET || undefined,
-    supportGoogleRefreshToken: env.SUPPORT_GOOGLE_REFRESH_TOKEN || undefined,
-    supportMode: env.SUPPORT_MODE || undefined,
   };
 }
 

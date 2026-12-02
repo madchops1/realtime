@@ -2,6 +2,7 @@
   "name": "realtime-server",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Realtime web scraping API + MCP server for LLM clients",
   "type": "module",
   "engines": {
@@ -13,12 +14,10 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.check.json",
     "test": "node --import tsx --test test/*.test.ts",
-    "setup:stripe": "tsx scripts/stripe-setup.ts",
-    "setup:support": "tsx scripts/support-setup.ts",
-    "support:once": "tsx scripts/support-run.ts"
+    "setup:stripe": "tsx scripts/stripe-setup.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.16.0",
+    "@aws-sdk/client-cost-explorer": "^3.1184.0",
     "@aws-sdk/client-dynamodb": "^3.1184.0",
     "@aws-sdk/client-sqs": "^3.1184.0",
     "@aws-sdk/client-ssm": "^3.1184.0",
