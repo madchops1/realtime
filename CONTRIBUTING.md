@@ -8,7 +8,7 @@ a pull request should include.
 | Path | What it is | Stack |
 | --- | --- | --- |
 | `apps/api` | The scraping API and MCP server | TypeScript, Fastify, Playwright |
-| `apps/plugin` | The Claude Code plugin: a prompt hook and the MCP connection | Plain Node, no dependencies |
+| `apps/plugin` | The Claude Code plugin: a prompt hook, the MCP connection, skills and commands | Plain Node, no dependencies |
 | `apps/site` | realtimefetch.com: brochure site, docs, signup and account pages | Static HTML, CSS and JS, no build step |
 | `infra` | AWS CDK stack for the hosted service | TypeScript, CDK |
 | `examples` | Small runnable examples of calling the API | curl, Node, Python |

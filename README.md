@@ -48,6 +48,15 @@ The full plugin: links you paste are read automatically (up to 3 per prompt), an
 Then run `/mcp`, choose **realtime** and sign in. A Realtime Fetch page opens in your browser: sign
 in and choose **Allow**. No API key is needed.
 
+The plugin also adds two commands and two skills:
+
+| | What it does |
+| --- | --- |
+| `/realtime:setup` | Checks the connection and gives the sign-in steps if it is missing. |
+| `/realtime:scrape <url>` | Reads one page now. Add a question after the URL to have it answered from the page. |
+| `realtime` skill | Teaches Claude when to use `scrape` and how to handle JavaScript pages, stale copies and long pages. |
+| `read-docs` skill | Answers a question from a library's live documentation, reading at most 5 pages. |
+
 ### Claude (web and desktop)
 
 1. Open **Customize → Connectors → Add → Add custom connector**.
@@ -167,7 +176,7 @@ npm run dev          # http://127.0.0.1:3040
 | Path | What it is |
 | --- | --- |
 | [`apps/api`](apps/api) | The scraping API and MCP server (TypeScript, Fastify). Runs as a plain server locally and as an AWS Lambda function in production. |
-| [`apps/plugin`](apps/plugin) | The Claude Code plugin: a prompt hook that reads pasted links, and the MCP connection. |
+| [`apps/plugin`](apps/plugin) | The Claude Code plugin: a prompt hook that reads pasted links, the MCP connection, two skills and two commands. |
 | [`apps/site`](apps/site) | realtimefetch.com: the site, docs, signup and account pages. Static, no build step. |
 | [`examples`](examples) | Small runnable examples of calling the API. |
 | [`infra`](infra) | AWS CDK stack for the hosted service. See [infra/README.md](infra/README.md). |

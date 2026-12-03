@@ -77,6 +77,16 @@
 /plugin install realtime@realtime</code></pre></div>
     <p>Then run <code>/mcp</code>, choose <strong>realtime</strong> and sign in. A Realtime Fetch page opens in your browser: sign in and choose <strong>Allow</strong>. Claude Code keeps its own token and never sees your API key.</p>
     <p>Once signed in, Claude reads pasted links with the <code>scrape</code> tool. If <code>REALTIME_API_KEY</code> is also set, the plugin fetches them itself before Claude starts, which saves a step.</p>
+    <p>The plugin also adds two commands and two skills:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Name</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/realtime:setup</code></th><td>Checks the connection and gives the sign-in steps if it is missing.</td></tr>
+        <tr><th scope="row"><code>/realtime:scrape &lt;url&gt;</code></th><td>Reads one page now. Add a question after the URL to have it answered from the page.</td></tr>
+        <tr><th scope="row"><code>realtime</code> skill</th><td>Teaches Claude when to use <code>scrape</code> and how to handle JavaScript pages, stale copies and long pages.</td></tr>
+        <tr><th scope="row"><code>read-docs</code> skill</th><td>Answers a question from a library's live documentation, reading at most 5 pages.</td></tr>
+      </tbody>
+    </table></div>
     <p>If you only want the <code>scrape</code> tool, without automatic link reading, add the server on its own instead and sign in the same way:</p>
     <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>claude mcp add --transport http realtime https://api.realtimefetch.com/mcp</code></pre></div>
     <p>To use your API key in place of the browser sign-in, add <code>--header "Authorization: Bearer $REALTIME_API_KEY"</code> to that command.</p>
