@@ -97,7 +97,7 @@
     $('new-key-title').textContent = first ? 'Your API key' : 'Your new API key';
     $('new-key-note').textContent = first
       ? 'Claude Code, Claude and ChatGPT sign in through your browser and do not need it. Cursor, Codex, the other tools and the API do.'
-      : 'The previous key has stopped working, so update it wherever you use it, including REALTIME_API_KEY for the Claude Code plugin.';
+      : 'The previous key has stopped working, so update REALTIME_API_KEY wherever you set it. Apps that signed in through your browser (Claude Code, Claude, ChatGPT) have been disconnected and need to sign in again.';
     $('new-key-value').textContent = apiKey;
     $('new-key').hidden = false;
   }

@@ -27,13 +27,13 @@ a real browser first.
 
 ## Install the plugin
 
-Create an account at [realtimefetch.com](https://realtimefetch.com). Claude Code, Claude and ChatGPT
-sign in through your browser. The other tools read your API key from the environment, so set it once
-in your shell profile:
+Sign up at [realtimefetch.com](https://realtimefetch.com) with Google or GitHub. Your first 100
+scrapes are free and need no card. You can also skip this step: signing in from Claude Code, Claude
+or ChatGPT for the first time creates the account.
 
-```sh
-export REALTIME_API_KEY="rt_live_..."
-```
+Claude Code, Claude and ChatGPT then sign in through your browser: there is no API key to copy or
+set. Cursor, VS Code, Codex and Gemini CLI send your API key instead, which is covered
+[further down](#tools-that-use-your-api-key).
 
 ### Claude Code
 
@@ -69,10 +69,23 @@ The plugin also adds two commands and two skills:
 2. Enter the URL `https://api.realtimefetch.com/mcp`, leave authentication on **OAuth** and choose **Create**.
 3. On the Realtime Fetch page that opens, sign in or paste your API key, and choose **Allow**.
 
-Claude Code, Claude and ChatGPT sign in with OAuth: the app gets its own token and never sees your key. Rotating
-your key disconnects every connected app.
+Claude Code, Claude and ChatGPT sign in with OAuth: the app gets its own token and never sees your
+key. Rotating your key disconnects every connected app, and each one signs in again.
 
-### Cursor
+### Tools that use your API key
+
+The tools below send your API key with each request. The key starts with `rt_live_` and is shown
+once, on the account page you land on after signing up. If you did not keep it, choose
+**Rotate API key** on the [account page](https://realtimefetch.com/account) to get a new one.
+
+Their configs read the key from an environment variable, so set it in your shell profile
+(`~/.zshrc` or `~/.bashrc`) and restart the tool:
+
+```sh
+export REALTIME_API_KEY="rt_live_..."
+```
+
+#### Cursor
 
 `~/.cursor/mcp.json`:
 
@@ -87,7 +100,7 @@ your key disconnects every connected app.
 }
 ```
 
-### VS Code (GitHub Copilot)
+#### VS Code (GitHub Copilot)
 
 `.mcp.json` in your workspace root:
 
@@ -103,7 +116,7 @@ your key disconnects every connected app.
 }
 ```
 
-### Codex
+#### Codex
 
 ```sh
 codex mcp add realtime \
@@ -111,7 +124,7 @@ codex mcp add realtime \
   --bearer-token-env-var REALTIME_API_KEY
 ```
 
-### Gemini CLI
+#### Gemini CLI
 
 ```sh
 gemini mcp add --transport http \
@@ -122,10 +135,14 @@ gemini mcp add --transport http \
 ### Anything else
 
 Any MCP client that speaks Streamable HTTP can connect to `https://api.realtimefetch.com/mcp`, either
-by signing in with OAuth or with the key in an `Authorization: Bearer` or `x-api-key` header. Windsurf and the rest are covered in
-the [install guides](https://realtimefetch.com/docs#install).
+by signing in with OAuth (the client needs only the URL and opens the sign-in page for you) or with
+your API key in an `Authorization: Bearer` or `x-api-key` header. Windsurf and the rest are covered
+in the [install guides](https://realtimefetch.com/docs#install).
 
 ## Use the API
+
+Your own code authenticates with your API key (see
+[where to find it](#tools-that-use-your-api-key)), as a bearer token or in an `x-api-key` header.
 
 ```sh
 curl https://api.realtimefetch.com/v1/scrape \
@@ -157,7 +174,7 @@ are in [`examples/`](examples).
 
 | | Hosted | Self-hosted |
 | --- | --- | --- |
-| Setup | Get a key | Run `apps/api` yourself |
+| Setup | Sign up with Google or GitHub | Run `apps/api` yourself |
 | Price | $0.01 per page returned; errors and cached repeats are free | Your own compute |
 | Browsers | Managed | You run headless Chromium |
 | Accounts, limits, billing | Included | Not included |

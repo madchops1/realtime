@@ -15,7 +15,8 @@ page as a test: each scrape is billed.
    3. A Realtime Fetch page opens in the browser. Sign in and choose **Allow**.
    4. Come back and paste a link into a prompt.
 
-   Add that an account is needed first, from https://realtimefetch.com, and that the full guide is at
+   Add that no account is needed beforehand: signing in with Google or GitHub on that page creates
+   one, with 100 free scrapes and no card. The full guide is at
    https://realtimefetch.com/docs#install-claude-code.
 
 Keep the reply short. Do not explain OAuth or how the plugin works unless the user asks.

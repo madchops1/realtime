@@ -75,7 +75,7 @@
     <p>Run these inside Claude Code:</p>
     <div class="code"><div class="code-head"><span>Claude Code</span></div><pre><code>/plugin marketplace add madchops1/realtime
 /plugin install realtime@realtime</code></pre></div>
-    <p>Then run <code>/mcp</code>, choose <strong>realtime</strong> and sign in. A Realtime Fetch page opens in your browser: sign in and choose <strong>Allow</strong>. Claude Code keeps its own token and never sees your API key.</p>
+    <p>Then run <code>/mcp</code>, choose <strong>realtime</strong> and sign in. A Realtime Fetch page opens in your browser: sign in and choose <strong>Allow</strong>. Claude Code keeps its own token and never sees your API key. If you have no account yet, signing in here creates one, with 100 free scrapes and no card.</p>
     <p>Once signed in, Claude reads pasted links with the <code>scrape</code> tool. If <code>REALTIME_API_KEY</code> is also set, the plugin fetches them itself before Claude starts, which saves a step.</p>
     <p>The plugin also adds two commands and two skills:</p>
     <div class="table-wrap"><table>
@@ -110,8 +110,8 @@
     <p>In the ChatGPT desktop app you can also add it under <strong>Settings → MCP servers → Add server → Streamable HTTP</strong>, with the same URL and <code>REALTIME_API_KEY</code> as the bearer token environment variable.</p>
 
     <h3 id="connected-apps">How signing in works</h3>
-    <p>Claude and ChatGPT connect with OAuth. You approve the connection once on a realtimefetch.com page, by signing in or pasting your API key, and the app receives its own access token. The app never sees your key, and its token can only read pages. It cannot rotate your key or open your billing.</p>
-    <p>Pages a connected app reads are billed to your account like any other scrape. To disconnect every connected app at once, rotate your key on the <a href="/account">account page</a>; each app then has to be connected again with the new key.</p>
+    <p>Claude Code, Claude and ChatGPT connect with OAuth. You approve the connection once on a realtimefetch.com page, by signing in or pasting your API key, and the app receives its own access token. The app never sees your key, and its token can only read pages. It cannot rotate your key or open your billing.</p>
+    <p>Pages a connected app reads are billed to your account like any other scrape. To disconnect every connected app at once, rotate your key on the <a href="/account">account page</a>; each app then has to sign in again.</p>
 
     <h3 id="install-cursor">Cursor</h3>
     <p>Add the server to <code>~/.cursor/mcp.json</code> for every project, or <code>.cursor/mcp.json</code> for one. Cursor reads the key from your environment.</p>

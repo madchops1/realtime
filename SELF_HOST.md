@@ -83,7 +83,7 @@ All settings are environment variables. Every one has a default.
 
 - Customer accounts, per-account limits and the account page
 - The hosted service's fallback fetch tier, for pages that plain HTTP and the headless browser cannot read. The scraper has an extension point for one (`apps/api/src/fallback.ts`)
-- OAuth sign-in for ChatGPT and Claude connectors (it needs accounts); self-hosted clients send a key in a header
+- Browser (OAuth) sign-in for Claude Code, Claude and ChatGPT (it needs accounts); self-hosted clients send a key in a header
 - Usage metering and Stripe billing
 - The AWS deployment (Lambda, CloudFront, DynamoDB), which lives in `infra/` and is specific to the hosted service
 

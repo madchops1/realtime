@@ -44,6 +44,8 @@ before reading more than 5 pages for a single request.
 
 - The tool is not available, or it reports that sign-in is needed: tell the user to run `/mcp`,
   choose **realtime** and sign in, or run `/realtime:setup`.
+- `TRIAL_ENDED`: the free scrapes are used up and there is no card on file. Point the user to
+  https://realtimefetch.com/account to add one.
 - `PAYMENT_REQUIRED`: the subscription is cancelled or a payment is overdue. Point the user to
   https://realtimefetch.com/account.
 - `RATE_LIMITED` or `QUOTA_EXCEEDED`: tell the user which limit was hit; do not retry in a loop.
