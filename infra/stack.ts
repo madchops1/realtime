@@ -253,6 +253,9 @@ function handler(event) {
     // record set per name, so the SPF policy and Google's domain verification
     // token (from the Workspace setup wizard) have to live in the same record.
     const googleSiteVerification = 'google-site-verification=3MQdpluL2qF5t-0SjJcD4MZ6r7VU5YrilkjgtxnbGpA';
+    // A second token, from Search Console: proves the domain to the Google account that owns
+    // the Cloud project, which Google's OAuth brand verification requires.
+    const searchConsoleVerification = 'google-site-verification=NuNr3vqtknhgb6d6L2OmFj8A9S0b5iGCehEJX7jbHnk';
     // Both records were first created by hand in Route 53 (same values, TTL 1800),
     // so deleteExisting lets the first deploy take them over instead of failing.
     new route53.MxRecord(this, 'GoogleWorkspaceMx', {
@@ -263,7 +266,7 @@ function handler(event) {
     new route53.TxtRecord(this, 'ApexTxt', {
       zone,
       deleteExisting: true,
-      values: ['v=spf1 include:_spf.google.com ~all', googleSiteVerification].filter(Boolean),
+      values: ['v=spf1 include:_spf.google.com ~all', googleSiteVerification, searchConsoleVerification],
     });
 
     new route53.TxtRecord(this, 'GoogleDkim', {
