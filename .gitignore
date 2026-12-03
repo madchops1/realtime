@@ -9,3 +9,7 @@ cdk.context.json
 
 # Hosted-service extensions, kept in a separate private repository.
 apps/api/private/
+
+# Marketing lives in the private repository; these are local links into it.
+apps/marketing
+.claude/skills/marketing-daily
