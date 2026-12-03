@@ -353,6 +353,7 @@ print(payload["data"]["markdown"])</code></pre></div>
         <tr><th scope="row"><code>RATE_LIMITED</code></th><td>429</td><td>Too many requests this minute for this key. Wait and retry.</td></tr>
         <tr><th scope="row"><code>QUOTA_EXCEEDED</code></th><td>429</td><td>The monthly scrape limit for this key has been reached.</td></tr>
         <tr><th scope="row"><code>BLOCKED</code></th><td>502</td><td>The target site refused the request. Not charged.</td></tr>
+        <tr><th scope="row"><code>SITE_RATE_LIMITED</code></th><td>502</td><td>The target site answered "too many requests". Wait a minute, then request one page from that site at a time. Not charged.</td></tr>
         <tr><th scope="row"><code>FETCH_FAILED</code></th><td>502</td><td>The page could not be fetched, for example a DNS or connection failure.</td></tr>
         <tr><th scope="row"><code>TIMEOUT</code></th><td>504</td><td>The page did not load within the time budget. Try a larger <code>timeout</code>.</td></tr>
         <tr><th scope="row"><code>INTERNAL</code></th><td>500</td><td>Something went wrong on our side. Retry, and email support if it persists.</td></tr>

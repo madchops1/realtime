@@ -60,7 +60,14 @@ interface FullResult extends Omit<ScrapeResult, 'cached' | 'elapsedMs'> {
 
 export class ScrapeError extends Error {
   constructor(
-    public readonly code: 'URL_BLOCKED' | 'BLOCKED' | 'TIMEOUT' | 'UNSUPPORTED_CONTENT' | 'FETCH_FAILED' | 'TRIAL_ENDED',
+    public readonly code:
+      | 'URL_BLOCKED'
+      | 'BLOCKED'
+      | 'SITE_RATE_LIMITED'
+      | 'TIMEOUT'
+      | 'UNSUPPORTED_CONTENT'
+      | 'FETCH_FAILED'
+      | 'TRIAL_ENDED',
     message: string,
     public readonly httpStatus: number,
   ) {
@@ -74,6 +81,8 @@ const inFlight = new Map<string, Promise<FullResult>>();
 
 /** Statuses where a real browser sometimes succeeds after plain HTTP was refused. */
 const RETRY_IN_BROWSER_STATUSES = new Set([401, 403, 406, 429, 503]);
+/** Statuses that mean the site would not serve the page to us, as opposed to the page not existing. */
+const REFUSAL_STATUSES = new Set([403, 429, 503]);
 /** A page with less text than this after extraction probably needs JavaScript. */
 const THIN_CONTENT_CHARS = 200;
 /** Caps per tier, so one slow tier cannot use the whole budget when a later tier could still succeed. */
@@ -223,15 +232,30 @@ async function fetchAndExtract(req: Parsed): Promise<FullResult> {
     } catch (err) {
       rethrowIfFinal(err);
       lastError = err;
+      // Nothing else records why this tier failed, and the caller only learns that the page was refused.
+      console.warn(JSON.stringify({ msg: 'fallback tier failed', host: hostOf(req.url), error: describe(err) }));
     }
   }
 
   if (!best) throw toScrapeError(lastError);
   if (assess(best) === 'refused') {
-    throw new ScrapeError('BLOCKED', 'The site refused this request', 502);
+    throw new ScrapeError('BLOCKED', `${hostOf(req.url)} refused this request`, 502);
+  }
+  // An error status with nothing to read is a failure, not a page: say so instead of returning it empty.
+  if (REFUSAL_STATUSES.has(best.statusCode) && best.markdown.length < THIN_CONTENT_CHARS) {
+    if (best.statusCode === 429) {
+      throw new ScrapeError(
+        'SITE_RATE_LIMITED',
+        `${hostOf(req.url)} answered HTTP 429 (too many requests). Wait a minute, then request one page from this site at a time`,
+        502,
+      );
+    }
+    throw new ScrapeError('BLOCKED', `${hostOf(req.url)} refused this request (HTTP ${best.statusCode})`, 502);
   }
   return best;
 }
+
+const hostOf = (url: string) => new URL(url).hostname;
 
 const isHtml = (contentType: string) => /html|xhtml/i.test(contentType) || contentType === '';
 

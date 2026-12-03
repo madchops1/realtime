@@ -106,6 +106,63 @@ describe('extract', () => {
     const out = extract(ARTICLE, 'https://example.com/', { onlyMainContent: false });
     assert.match(out.markdown, /Footer boilerplate/);
   });
+
+  it('keeps a listing when the only article-like block is a small part of the page', () => {
+    const cards = Array.from({ length: 40 }, (_, i) => `<li><h4>Jacket ${i}</h4><span>$${i + 50}.00</span></li>`).join('');
+    const listing = `<!doctype html><html><head><title>Jackets</title></head><body><main><ul>${cards}</ul></main>
+<section><h2>Newsletter</h2><p>${'Join our community and get early access to sales and new products. '.repeat(4)}</p></section></body></html>`;
+    const out = extract(listing, 'https://shop.example/collections/jackets', { onlyMainContent: true });
+    assert.match(out.markdown, /Jacket 0/);
+    assert.match(out.markdown, /Jacket 39/);
+    assert.match(out.markdown, /\$89\.00/);
+  });
+
+  it('adds price and stock from structured product data', () => {
+    const offer = (availability: string) => ({
+      '@type': 'Offer',
+      price: '84.99',
+      priceCurrency: 'USD',
+      availability: `http://schema.org/${availability}`,
+    });
+    const group = {
+      '@context': 'https://schema.org',
+      '@type': 'ProductGroup',
+      name: 'Protector suit',
+      brand: { '@type': 'Brand', name: 'Acme' },
+      hasVariant: [
+        { '@type': 'Product', name: 'Suit / 27', offers: offer('OutOfStock') },
+        { '@type': 'Product', name: 'Suit / 30', offers: offer('InStock') },
+      ],
+    };
+    const single = {
+      '@graph': [
+        {
+          '@type': 'Product',
+          name: 'Vest',
+          offers: [{ '@type': 'Offer', price: 69.99, priceCurrency: 'USD', availability: 'https://schema.org/InStock' }],
+        },
+      ],
+    };
+    const page = (data: unknown[]) =>
+      `<!doctype html><html><head><title>Shop</title>${data
+        .map((d) => `<script type="application/ld+json">${JSON.stringify(d)}</script>`)
+        .join('')}
+<script type="application/ld+json">{not json</script></head><body><article>${paragraph.repeat(6)}</article></body></html>`;
+
+    const variants = extract(page([group]), 'https://shop.example/p', { onlyMainContent: true }).markdown;
+    assert.match(variants, /^## Product data/);
+    assert.match(variants, /\*\*Protector suit\*\* by Acme/);
+    assert.match(variants, /\| Suit \/ 27 \| 84\.99 USD \| Out of stock \|/);
+    assert.match(variants, /\| Suit \/ 30 \| 84\.99 USD \| In stock \|/);
+    assert.match(variants, /Realtime scraping turns a live page/);
+
+    // The same product described twice is listed once.
+    const once = extract(page([single, single]), 'https://shop.example/p', { onlyMainContent: true }).markdown;
+    assert.equal(once.match(/\*\*Vest\*\*/g)?.length, 1);
+    assert.match(once, /- Price: 69\.99 USD, In stock/);
+
+    assert.doesNotMatch(extract(ARTICLE, 'https://example.com/', { onlyMainContent: true }).markdown, /Product data/);
+  });
 });
 
 describe('POST /v1/scrape', () => {

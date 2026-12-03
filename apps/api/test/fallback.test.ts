@@ -80,6 +80,18 @@ describe('fallback tier', () => {
     });
   });
 
+  it('answers SITE_RATE_LIMITED, not an empty page, when every tier was told to slow down', async () => {
+    registerFallback(
+      tier({ fetch: async (url) => ({ finalUrl: url, status: 429, contentType: 'text/html', body: '' }) }),
+    );
+    await assert.rejects(scrape({ url: `${origin}/refused` }), (err: unknown) => {
+      assert.ok(err instanceof ScrapeError);
+      assert.equal(err.code, 'SITE_RATE_LIMITED');
+      assert.match(err.message, /127\.0\.0\.1 answered HTTP 429/);
+      return true;
+    });
+  });
+
   it('is skipped while it is not ready', async () => {
     registerFallback(tier({ ready: async () => false }));
     await assert.rejects(scrape({ url: `${origin}/refused` }), /refused/);
