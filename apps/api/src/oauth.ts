@@ -8,6 +8,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { hashKey } from './accounts.js';
+import { startTrial } from './billing.js';
 import { config } from './config.js';
 import { accountOf, configuredProviders, fromOwnPage, identityFor, loginUrl, type Identity, type Provider } from './login.js';
 import { getStore, type Account, type OAuthRecord } from './store.js';
@@ -235,7 +236,10 @@ interface Viewer {
 
 async function viewerOf(req: FastifyRequest): Promise<Viewer> {
   const [identity, providers] = await Promise.all([identityFor(req), configuredProviders()]);
-  return { identity, account: await accountOf(identity), providers };
+  let account = await accountOf(identity);
+  // Someone connecting an app as their first step: signing in is all it takes to start on the free allowance.
+  if (identity && !account) account = (await startTrial(identity).catch(() => undefined))?.account;
+  return { identity, account, providers };
 }
 
 const PROVIDER_NAMES: Record<Provider, string> = { google: 'Google', github: 'GitHub' };
@@ -272,11 +276,11 @@ ${buttons('Allow')}</form>`;
     error ? 401 : 200,
     'Connect an app',
     `<h1>Connect ${esc(client.name)} to Realtime Fetch</h1>
-<p>This app is asking to read web pages through your account. Each page it reads is billed as one scrape. It will not see your API key or your billing details.</p>
+<p>This app is asking to read web pages through your account. Each page it reads counts as one scrape. It will not see your API key or your billing details.</p>
 <p class="where">After you allow it, you return to ${esc(where)}</p>
 ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ''}
 ${signIn}
-<p class="small">No account yet? <a href="${esc(config.siteUrl)}/" target="_blank" rel="noopener">Get one</a>. To disconnect every app later, rotate your key on the <a href="${esc(config.siteUrl)}/account" target="_blank" rel="noopener">account page</a>.</p>`,
+<p class="small">No account yet? Signing in creates one, with ${config.trialScrapes} free scrapes and no card. To disconnect every app later, rotate your key on the <a href="${esc(config.siteUrl)}/account" target="_blank" rel="noopener">account page</a>.</p>`,
   );
 }
 

@@ -124,49 +124,8 @@
     });
   }
 
-  function initCheckout() {
-    document.querySelectorAll('[data-checkout]').forEach(function (button) {
-      var errorEl = document.getElementById(button.getAttribute('data-error') || 'checkout-error');
-      var label = button.textContent;
-      button.addEventListener('click', async function () {
-        RTF.showError(errorEl, '');
-        RTF.setBusy(button, true);
-        button.textContent = 'Opening checkout…';
-        try {
-          var data = await RTF.request('/v1/billing/checkout', { method: 'POST', body: {} });
-          if (!data || !data.url) throw new Error('The API did not return a checkout link.');
-          window.location.assign(data.url);
-        } catch (err) {
-          // Signup starts with signing in; the account page continues to checkout afterwards.
-          if (err.code === 'SIGN_IN_REQUIRED') {
-            window.location.assign('/account?signup=1');
-            return;
-          }
-          RTF.setBusy(button, false);
-          button.textContent = label;
-          RTF.showError(
-            errorEl,
-            'Could not start checkout: ' + err.message + ' If this keeps happening, email support@realtimefetch.com.',
-          );
-        }
-      });
-    });
-    // Coming back with the browser's Back button restores the page from cache with the button still disabled.
-    window.addEventListener('pageshow', function (event) {
-      if (!event.persisted) return;
-      document.querySelectorAll('[data-checkout]').forEach(function (button) {
-        RTF.setBusy(button, false);
-        if (button.dataset.label) button.textContent = button.dataset.label;
-      });
-    });
-    document.querySelectorAll('[data-checkout]').forEach(function (button) {
-      button.dataset.label = button.textContent;
-    });
-  }
-
   function init() {
     initCodeBlocks();
-    initCheckout();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

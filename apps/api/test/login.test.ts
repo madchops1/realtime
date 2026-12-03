@@ -22,12 +22,19 @@ const PROVIDER_SECRETS = {
 let app: FastifyInstance;
 let store: MemoryStore;
 let checkoutArgs: Array<Record<string, unknown>>;
+let customerArgs: Array<Record<string, unknown>>;
 let providerCalls: string[];
 let googleUser: Record<string, unknown>;
 let githubEmails: Array<{ email: string; primary: boolean; verified: boolean }>;
 const realFetch = globalThis.fetch;
 
 const fakeStripe = {
+  customers: {
+    create: async (args: Record<string, unknown>, options: Record<string, unknown>) => {
+      customerArgs.push({ ...args, ...options });
+      return { id: 'cus_trial' };
+    },
+  },
   checkout: {
     sessions: {
       create: async (args: Record<string, unknown>) => {
@@ -37,7 +44,7 @@ const fakeStripe = {
       retrieve: async () => ({
         status: 'complete',
         mode: 'subscription',
-        customer: 'cus_new',
+        customer: checkoutArgs.at(-1)?.customer ?? 'cus_new',
         customer_details: { email: 'dev@example.com' },
         client_reference_id: checkoutArgs.at(-1)?.client_reference_id ?? null,
         subscription: { id: 'sub_1', status: 'active' },
@@ -70,6 +77,8 @@ before(async () => {
 beforeEach(() => {
   store = new MemoryStore();
   checkoutArgs = [];
+  customerArgs = [];
+  config.trialScrapes = 100;
   providerCalls = [];
   googleUser = { sub: '1001', email: 'dev@example.com', email_verified: true };
   githubEmails = [
@@ -242,6 +251,65 @@ describe('signup', () => {
   });
 });
 
+describe('free trial', () => {
+  const start = (cookie: string, origin = SITE) =>
+    app.inject({ method: 'POST', url: '/v1/billing/trial', headers: { cookie, origin }, payload: {} });
+
+  it('gives a signed-in person an account and a key, with no card', async () => {
+    const { cookie } = await signIn('google');
+    assert.equal((await start('rtf_session=nope')).statusCode, 401);
+    assert.equal((await start(cookie, 'https://evil.example')).statusCode, 401);
+
+    const res = await start(cookie);
+    assert.equal(res.statusCode, 200);
+    assert.match(res.json().data.apiKey, /^rt_live_/);
+    assert.equal(res.json().data.freeScrapes, 100);
+    assert.deepEqual(customerArgs, [
+      { email: 'dev@example.com', metadata: { identity: 'google:1001' }, idempotencyKey: 'trial-google:1001' },
+    ]);
+    assert.equal(checkoutArgs.length, 0);
+
+    const account = (await app.inject({ url: '/v1/account', headers: { cookie } })).json().data;
+    assert.equal(account.status, 'trial');
+    assert.deepEqual(account.freeScrapes, { granted: 100, used: 0 });
+
+    // Asking again changes nothing and never shows the key a second time.
+    const again = await start(cookie);
+    assert.equal(again.statusCode, 200);
+    assert.equal(again.json().data.apiKey, undefined);
+    assert.equal(customerArgs.length, 1);
+    assert.equal(store.accounts.size, 1);
+  });
+
+  it('adds a card to the trial account when asked', async () => {
+    const { cookie } = await signIn('google');
+    await start(cookie);
+    const checkout = await app.inject({ method: 'POST', url: '/v1/billing/checkout', headers: { cookie }, payload: {} });
+    assert.equal(checkout.json().data.url, 'https://checkout.stripe.test/pay/cs_test_abc');
+    assert.equal(checkoutArgs[0].customer, 'cus_trial');
+    await app.inject({ url: '/v1/billing/session?session_id=cs_test_1234567890' });
+    assert.equal((await store.getAccount('cus_trial'))?.status, 'active');
+  });
+
+  it('lets an existing customer swap the trial for the account they pay for', async () => {
+    const apiKey = await existingAccount();
+    const { cookie } = await signIn('google');
+    await start(cookie);
+    const link = await app.inject({ method: 'POST', url: '/v1/account/link-key', headers: { cookie, origin: SITE }, payload: { apiKey } });
+    assert.equal(link.statusCode, 200);
+    const account = (await app.inject({ url: '/v1/account', headers: { cookie } })).json().data;
+    assert.equal(account.status, 'active');
+    assert.equal(account.freeScrapes, undefined);
+  });
+
+  it('says so when the trial is turned off', async () => {
+    config.trialScrapes = 0;
+    const { cookie } = await signIn('google');
+    assert.equal((await start(cookie)).json().error.code, 'BILLING_UNAVAILABLE');
+    assert.equal(store.accounts.size, 0);
+  });
+});
+
 describe('session', () => {
   it('opens the account pages but never scrapes', async () => {
     const apiKey = await existingAccount();
@@ -330,7 +398,17 @@ describe('connecting an app while signed in', () => {
     assert.ok(new URL(allowed.headers.location as string).searchParams.get('code'));
   });
 
-  it('tells a signed-in person without an account to finish signing up', async () => {
+  it('starts the free trial for a signed-in person who has no account yet', async () => {
+    const { cookie } = await signIn('google');
+    const query = await authorizeQuery();
+    const page = await app.inject({ url: `/oauth/authorize?${query}`, headers: { cookie } });
+    assert.match(page.body, /Signed in as dev@example\.com/);
+    assert.equal((await store.getAccount('cus_trial'))?.status, 'trial');
+    assert.equal((await submit(query, { cookie, origin: API })).statusCode, 302);
+  });
+
+  it('tells a signed-in person without an account to finish signing up when the trial is off', async () => {
+    config.trialScrapes = 0;
     const { cookie } = await signIn('google');
     const query = await authorizeQuery();
     const page = await app.inject({ url: `/oauth/authorize?${query}`, headers: { cookie } });

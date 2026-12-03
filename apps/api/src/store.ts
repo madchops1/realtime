@@ -10,7 +10,8 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { config } from './config.js';
 
-export type AccountStatus = 'active' | 'past_due' | 'canceled';
+/** `trial`: no card on file yet, scraping on the free allowance only. */
+export type AccountStatus = 'trial' | 'active' | 'past_due' | 'canceled';
 
 export interface Account {
   /** Stripe customer id; the account's identity everywhere. */
@@ -22,6 +23,8 @@ export interface Account {
   keyPrefix: string;
   status: AccountStatus;
   subscriptionId?: string;
+  /** Free scrapes granted when the account began as a trial; they are used before any are billed. */
+  freeScrapes?: number;
   createdAt: string;
 }
 
@@ -61,10 +64,13 @@ export interface UsageRow {
   scrapes: number;
 }
 
-/** "USAGE#<customerId>#<YYYY-MM>" -> its parts. Customer ids never contain "#". */
+/**
+ * "USAGE#<customerId>#<YYYY-MM>" -> its parts. Customer ids never contain "#". The free-allowance
+ * counter shares the prefix ("USAGE#<customerId>#trial") but is not a month, so it is left out.
+ */
 function parseUsageKey(key: string, scrapes: number): UsageRow | undefined {
   const [kind, customerId, period] = key.split('#');
-  return kind === 'USAGE' && customerId && period ? { customerId, period, scrapes } : undefined;
+  return kind === 'USAGE' && customerId && /^\d{4}-\d{2}$/.test(period ?? '') ? { customerId, period, scrapes } : undefined;
 }
 
 /** OAuth server records, plus sign-in records: a pending provider login, a browser session, a linked identity. */
@@ -150,6 +156,7 @@ export class MemoryStore implements Store {
  *   CUST#<customerId>           the account (indexed by keyHash through the byKeyHash GSI)
  *   RATE#<customerId>#<minute>  requests in one minute; expires through the `ttl` attribute
  *   USAGE#<customerId>#<YYYY-MM> billable scrapes in one month
+ *   USAGE#<customerId>#trial    free scrapes used, ever
  *   OAUTH#<kind>#<id>           an OAuth client, authorization code or token (id is a hash for secrets);
  *                               short-lived ones expire through `ttl`
  *   SETTING#<name>              an operator-settings document

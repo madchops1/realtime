@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Account — Realtime Fetch</title>
-<meta name="description" content="Usage, billing and API key management for Realtime Fetch.">
+<meta name="description" content="Sign up, see your usage and manage billing and your API key for Realtime Fetch.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1b3bff">
 <meta property="og:title" content="Account — Realtime Fetch">
-<meta property="og:description" content="Usage, billing and API key management for Realtime Fetch.">
+<meta property="og:description" content="Sign up, see your usage and manage billing and your API key for Realtime Fetch.">
 <meta property="og:type" content="website">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/styles.css">
@@ -26,12 +26,12 @@
       <a href="/#install">Install</a>
       <a href="/docs">Docs</a>
       <a href="/#pricing">Pricing</a>
-      <a href="/account" aria-current="page">Account</a>
-      <button type="button" class="btn btn-primary btn-sm" data-checkout>Get an API key</button>
+      <a href="/account" aria-current="page">Sign in</a>
+      <a class="nav-gh" href="https://github.com/madchops1/realtime" rel="noopener"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <a class="btn btn-primary btn-sm" href="/account?signup=1">Sign up</a>
     </nav>
   </div>
 </header>
-<p id="checkout-error" class="wrap error-text" role="alert" hidden></p>
 <main id="main">
 <div class="wrap narrow page">
   <h1 id="page-title">Account</h1>
@@ -60,23 +60,13 @@
 
   <div id="finish" hidden>
     <div class="notice"><p>Signed in as <strong id="finish-email"></strong>. One step left.</p></div>
-    <h2>Add a card to get your API key</h2>
-    <p class="muted">Realtime Fetch is pay as you go: $0.01 per page read, no monthly fee and no minimum. Checkout is handled by Stripe.</p>
+    <h2>Start with 100 free scrapes</h2>
+    <p class="muted">No card needed. Every page your AI reads is one scrape. When the free ones run out, add a card and pay $0.01 per page read, with no monthly fee and no minimum.</p>
     <div class="btn-row">
-      <button type="button" class="btn btn-primary" id="finish-checkout">Continue to checkout <span class="arrow" aria-hidden="true">→</span></button>
+      <button type="button" class="btn btn-primary" id="finish-start">Start free <span class="arrow" aria-hidden="true">→</span></button>
       <button type="button" class="btn btn-secondary" id="finish-signout">Sign out</button>
     </div>
     <p id="finish-error" class="error-text" role="alert" hidden></p>
-    <details class="key-signin">
-      <summary>Already a customer? Link your existing API key</summary>
-      <form id="link-form" novalidate>
-        <div class="field">
-          <label for="link-input">API key</label>
-          <input type="password" id="link-input" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="rt_live_..." required>
-        </div>
-        <button type="submit" class="btn btn-secondary" id="link-button">Link this account</button>
-      </form>
-    </details>
   </div>
 
   <div id="dashboard" hidden>
@@ -88,6 +78,29 @@
       <div class="stat"><dt>Subscription</dt><dd class="text"><span id="acct-status" class="badge"></span></dd></div>
     </dl>
 
+    <div id="new-key" hidden>
+      <h2 id="new-key-title">Your new API key</h2>
+      <div class="key-box">
+        <code id="new-key-value" aria-label="Your new API key"></code>
+        <button type="button" class="btn btn-primary btn-sm" id="copy-new-key">Copy key</button>
+      </div>
+      <div class="notice notice-warn" role="note"><p><strong>Store it now. We cannot show it again.</strong> <span id="new-key-note"></span></p></div>
+    </div>
+
+    <div id="trial" hidden>
+      <h2>Free scrapes</h2>
+      <dl class="stats">
+        <div class="stat"><dt>Left</dt><dd><span id="trial-left"></span><span class="sub" id="trial-granted"></span></dd></div>
+        <div class="stat"><dt>Used</dt><dd><span id="trial-used"></span><span class="sub">cached repeats and failed pages are not counted</span></dd></div>
+        <div class="stat"><dt>After that</dt><dd><span id="trial-price"></span><span class="sub">per successful scrape, with a card on file</span></dd></div>
+      </dl>
+      <p class="muted small" id="trial-note"></p>
+      <div class="btn-row">
+        <a class="btn btn-secondary" href="/#install">Install in your AI tool</a>
+      </div>
+    </div>
+
+    <div id="month">
     <h2>This month</h2>
     <dl class="stats">
       <div class="stat"><dt>Scrapes</dt><dd><span id="acct-scrapes"></span><span class="sub" id="acct-limit"></span></dd></div>
@@ -95,26 +108,32 @@
       <div class="stat"><dt>Period</dt><dd><span id="acct-period"></span><span class="sub" id="acct-rate"></span></dd></div>
     </dl>
     <p class="muted small">Usage can take a moment to update. The final amount is on your Stripe invoice.</p>
-
-    <div id="new-key" hidden>
-      <h2>Your new API key</h2>
-      <div class="key-box">
-        <code id="new-key-value" aria-label="Your new API key"></code>
-        <button type="button" class="btn btn-primary btn-sm" id="copy-new-key">Copy key</button>
-      </div>
-      <div class="notice notice-warn" role="note"><p><strong>Store it now. We cannot show it again.</strong> The previous key has stopped working, so update it wherever you use it, including <code>REALTIME_API_KEY</code> for the Claude Code plugin.</p></div>
     </div>
 
     <h2>Manage</h2>
     <div class="btn-row">
+      <button type="button" class="btn btn-primary" id="add-card-button" hidden>Add a card</button>
       <button type="button" class="btn btn-primary" id="portal-button">Manage billing</button>
       <button type="button" class="btn btn-danger" id="rotate-button">Rotate API key</button>
       <button type="button" class="btn btn-secondary" id="refresh-button">Refresh</button>
       <button type="button" class="btn btn-secondary" id="signout-button">Sign out</button>
     </div>
     <p id="action-error" class="error-text" role="alert" hidden></p>
-    <p class="muted small" style="margin-top:1.25rem"><em>Manage billing</em> opens the Stripe billing portal, where you can update your card, see invoices or cancel. <em>Rotate API key</em> replaces your key with a new one; the current key stops working immediately.</p>
+    <p class="muted small" style="margin-top:1.25rem"><span id="portal-help"><em>Manage billing</em> opens the Stripe billing portal, where you can update your card, see invoices or cancel. </span><em>Rotate API key</em> replaces your key with a new one; the current key stops working immediately.</p>
   </div>
+
+  <details id="link-existing" class="key-signin" hidden>
+    <summary>Already a customer? Link your existing API key</summary>
+    <form id="link-form" novalidate>
+      <div class="field">
+        <label for="link-input">API key</label>
+        <input type="password" id="link-input" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="rt_live_..." required>
+      </div>
+      <button type="submit" class="btn btn-secondary" id="link-button">Link this account</button>
+      <p class="muted small">This sign-in will open that account from now on, in place of the free trial.</p>
+    </form>
+    <p id="link-error" class="error-text" role="alert" hidden></p>
+  </details>
 
   <noscript><div class="notice notice-error"><p>The account page needs JavaScript. Enable it and reload.</p></div></noscript>
 </div>

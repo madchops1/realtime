@@ -20,12 +20,16 @@ import {
 } from './oauth.js';
 import { scrape, ScrapeError, type ScrapeRequest, type ScrapeResult } from './scrape.js';
 import { getStore, type Account } from './store.js';
-import { currentPeriod, recordBillableScrape } from './usage.js';
+import { currentPeriod, recordBillableScrape, TRIAL_PERIOD } from './usage.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
     /** The customer the presented API key belongs to (hosted mode only). */
     account?: Account;
+    /** This request's scrape comes out of the account's free allowance. */
+    freeScrape?: boolean;
+    /** The free allowance is used up and there is no card on file: scrapes are refused. */
+    trialEnded?: boolean;
     /** Exact request bytes, needed to verify Stripe webhook signatures. */
     rawBody?: Buffer;
   }
@@ -55,6 +59,7 @@ const fail = (reply: FastifyReply, status: number, code: string, message: string
 const PUBLIC_PATHS = new Set([
   '/health',
   '/v1/billing/checkout',
+  '/v1/billing/trial',
   '/v1/billing/session',
   '/v1/billing/webhook',
   // Sign-in: these work out who is asking for themselves.
@@ -64,16 +69,21 @@ const PUBLIC_PATHS = new Set([
 ]);
 /** Account pages: a signed-in browser session is accepted here in place of an API key. */
 const SESSION_PATHS = new Set(['/v1/account', '/v1/account/rotate-key', '/v1/billing/portal']);
-/** Routes that scrape: these need an active subscription and count against limits. */
+/** Routes that scrape: these need a free allowance or an active subscription, and count against limits. */
 const SCRAPING_PATHS = new Set(['/v1/scrape', '/mcp']);
+
+const trialEndedMessage = (account: Account | undefined) =>
+  `Your ${account?.freeScrapes ?? config.trialScrapes} free scrapes are used up. ` +
+  `Add a card at ${config.siteUrl}/account to keep going at $${config.pricePerScrapeUsd} per scrape.`;
 
 /** Scrapes for an account and bills it when the page was actually delivered. */
 async function scrapeFor(req: FastifyRequest, input: ScrapeRequest): Promise<ScrapeResult> {
+  if (req.trialEnded) throw new ScrapeError('TRIAL_ENDED', trialEndedMessage(req.account), 402);
   const result = await scrape(input);
   const billable = !result.cached && result.statusCode >= 200 && result.statusCode < 400;
   if (req.account && billable) {
     try {
-      await recordBillableScrape(req.account, randomUUID());
+      await recordBillableScrape(req.account, randomUUID(), req.freeScrape);
     } catch (err) {
       // The customer still gets their page; the lost charge is ours to notice and fix.
       req.log.error({ err, customerId: req.account.customerId }, 'failed to record billable scrape');
@@ -182,7 +192,8 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     req.account = account;
     if (!SCRAPING_PATHS.has(path)) return;
 
-    if (account.status !== 'active') {
+    const onTrial = account.status === 'trial';
+    if (account.status !== 'active' && !onTrial) {
       return fail(
         reply,
         402,
@@ -193,13 +204,24 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
       );
     }
     const store = getStore();
-    const [inThisMinute, usedThisMonth] = await Promise.all([
+    const [inThisMinute, usedThisMonth, freeUsed] = await Promise.all([
       store.hitRateLimit(account.customerId, Math.floor(Date.now() / 60_000)),
       store.getUsage(account.customerId, currentPeriod()),
+      account.freeScrapes ? store.getUsage(account.customerId, TRIAL_PERIOD) : 0,
     ]);
-    if (inThisMinute > config.rateLimitPerMinute) {
+    const perMinute = onTrial ? config.trialRateLimitPerMinute : config.rateLimitPerMinute;
+    if (inThisMinute > perMinute) {
       reply.header('retry-after', 60 - new Date().getUTCSeconds());
-      return fail(reply, 429, 'RATE_LIMITED', `Rate limit of ${config.rateLimitPerMinute} requests per minute exceeded.`);
+      return fail(reply, 429, 'RATE_LIMITED', `Rate limit of ${perMinute} requests per minute exceeded.`);
+    }
+    // Free scrapes go first, and stay free after a card is added.
+    req.freeScrape = freeUsed < (account.freeScrapes ?? 0);
+    if (req.freeScrape) return;
+    if (onTrial) {
+      // An MCP client gets the reason as a tool result its model can read out, not a failed connection.
+      req.trialEnded = true;
+      if (path === '/mcp') return;
+      return fail(reply, 402, 'TRIAL_ENDED', trialEndedMessage(account));
     }
     if (usedThisMonth >= config.monthlyScrapeLimit) {
       return fail(

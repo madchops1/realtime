@@ -1,8 +1,8 @@
 // "Continue with Google" and "Continue with GitHub": who a person is, kept in a browser session.
 //
 // A sign-in proves an identity (provider + the provider's user id, with a verified email). An
-// identity is linked to at most one account: at checkout for new customers, or by presenting an
-// existing API key. Sessions authorise the account pages and the app-connection consent page; they
+// identity is linked to at most one account: when its free trial starts, at checkout, or by presenting
+// an existing API key. Sessions authorise the account pages and the app-connection consent page; they
 // never authorise scraping, which always takes an API key or an OAuth access token.
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -215,17 +215,19 @@ export function registerLoginRoutes(app: FastifyInstance, hooks: LoginHooks): vo
     return reply.header('set-cookie', cookie(SESSION_COOKIE, '', 0)).send({ success: true, data: {} });
   });
 
-  // An existing customer attaches their account to the identity they just signed in with.
+  // An existing customer attaches their account to the identity they just signed in with. If signing in
+  // already started a free trial for them, the account they pay for takes its place.
   app.post('/v1/account/link-key', limit, async (req, reply) => {
     const fail = (status: number, code: string, message: string) =>
       reply.code(status).send({ success: false, error: { code, message } });
     const identity = await identityFor(req);
     if (!identity || !fromOwnPage(req, siteOrigins())) return fail(401, 'UNAUTHORIZED', 'Sign in first');
-    if (identity.customerId) return fail(409, 'ALREADY_LINKED', 'This sign-in already has an account');
+    const current = await accountOf(identity);
+    if (current && current.status !== 'trial') return fail(409, 'ALREADY_LINKED', 'This sign-in already has an account');
     const apiKey = String((req.body as { apiKey?: unknown } | null)?.apiKey ?? '').trim();
     const account = apiKey ? await getStore().getByKeyHash(hashKey(apiKey)) : undefined;
     if (!account) return fail(400, 'INVALID_KEY', 'That API key was not recognised');
-    await linkIdentity(identity.id, account.customerId);
+    await getStore().putOAuth('IDENT', identity.id, { ...identity, customerId: account.customerId } as unknown as OAuthRecord);
     return { success: true, data: { email: account.email } };
   });
 

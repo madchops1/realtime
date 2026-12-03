@@ -60,7 +60,7 @@ interface FullResult extends Omit<ScrapeResult, 'cached' | 'elapsedMs'> {
 
 export class ScrapeError extends Error {
   constructor(
-    public readonly code: 'URL_BLOCKED' | 'BLOCKED' | 'TIMEOUT' | 'UNSUPPORTED_CONTENT' | 'FETCH_FAILED',
+    public readonly code: 'URL_BLOCKED' | 'BLOCKED' | 'TIMEOUT' | 'UNSUPPORTED_CONTENT' | 'FETCH_FAILED' | 'TRIAL_ENDED',
     message: string,
     public readonly httpStatus: number,
   ) {

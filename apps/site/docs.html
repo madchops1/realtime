@@ -24,12 +24,12 @@
       <a href="/#install">Install</a>
       <a href="/docs" aria-current="page">Docs</a>
       <a href="/#pricing">Pricing</a>
-      <a href="/account">Account</a>
-      <button type="button" class="btn btn-primary btn-sm" data-checkout>Get an API key</button>
+      <a href="/account">Sign in</a>
+      <a class="nav-gh" href="https://github.com/madchops1/realtime" rel="noopener"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <a class="btn btn-primary btn-sm" href="/account?signup=1">Sign up</a>
     </nav>
   </div>
 </header>
-<p id="checkout-error" class="wrap error-text" role="alert" hidden></p>
 <main id="main">
 <div class="wrap docs">
   <nav class="toc" aria-label="On this page">
@@ -66,7 +66,7 @@
     <p class="lead">Realtime Fetch lets your AI tools read live web pages. Install it in the tool you use, or call the HTTP API from your own code. Both use the same account.</p>
 
     <h2 id="install">Install</h2>
-    <p>Every install uses the same account. Choose <em>Get an API key</em>, complete checkout, and copy the key from the page you land on. It starts with <code>rt_live_</code> and is shown once.</p>
+    <p>Every install uses the same account. Choose <em>Sign up</em> and sign in with Google or GitHub: your first 100 scrapes are free and need no card. Your API key is shown once, right after you sign up. It starts with <code>rt_live_</code>; if you miss it, rotate the key on the <a href="/account">account page</a> to get a new one.</p>
     <p>Claude Code, Claude and ChatGPT sign in through your browser and need no key. The other tools read the key from an environment variable, so set it once in your shell profile (<code>~/.zshrc</code> or <code>~/.bashrc</code>) and restart the tool:</p>
     <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>export REALTIME_API_KEY="rt_live_..."</code></pre></div>
 
@@ -185,7 +185,7 @@ export REALTIME_HOOK_MAX_CHARS=20000  # characters of each page added to context
 
     <h2 id="quickstart">API quickstart</h2>
     <ol>
-      <li><strong>Get a key.</strong> Choose <em>Get an API key</em>, complete checkout, and copy the key from the page you land on. It starts with <code>rt_live_</code> and is shown once.</li>
+      <li><strong>Get a key.</strong> Choose <em>Sign up</em>, sign in with Google or GitHub, and copy the key from the account page you land on. It starts with <code>rt_live_</code> and is shown once. No card is needed for your first 100 scrapes.</li>
       <li><strong>Store it</strong> in an environment variable:
         <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>export REALTIME_API_KEY="rt_live_..."</code></pre></div>
       </li>
@@ -323,6 +323,7 @@ print(payload["data"]["markdown"])</code></pre></div>
       <thead><tr><th scope="col">Code</th><th scope="col">HTTP</th><th scope="col">Meaning</th></tr></thead>
       <tbody>
         <tr><th scope="row"><code>UNAUTHORIZED</code></th><td>401</td><td>The API key is missing or not valid.</td></tr>
+        <tr><th scope="row"><code>TRIAL_ENDED</code></th><td>402</td><td>Your free scrapes are used up and there is no card on file. Add one on the <a href="/account">account page</a>.</td></tr>
         <tr><th scope="row"><code>PAYMENT_REQUIRED</code></th><td>402</td><td>The subscription is not active, for example after a failed payment or cancellation. Fix it from the billing portal on the <a href="/account">account page</a>.</td></tr>
         <tr><th scope="row"><code>INVALID_REQUEST</code></th><td>400</td><td>The request body is not valid. The message names the field.</td></tr>
         <tr><th scope="row"><code>URL_BLOCKED</code></th><td>400</td><td>The URL points at a private or internal address, which is never fetched.</td></tr>
@@ -376,10 +377,11 @@ print(payload["data"]["markdown"])</code></pre></div>
 
     <h2 id="billing">Billing</h2>
     <ul>
-      <li>One plan: <strong>$0.01 per successful scrape</strong>. No monthly fee and no minimum.</li>
+      <li>Your first 100 scrapes are free and need no card. They do not expire.</li>
+      <li>After that, one plan: <strong>$0.01 per successful scrape</strong>. No monthly fee and no minimum.</li>
       <li>The price is the same whether the page needed a plain request or a real browser, and whichever tool asked for it.</li>
       <li>You are charged only when a scrape returns the page. These are free: failed scrapes (any error response), target responses with HTTP status 400 or above, and cached repeats (<code>"cached": true</code>).</li>
-      <li>A card is required at signup. Usage is billed monthly in arrears through Stripe.</li>
+      <li>When the free scrapes run out, scraping pauses until you add a card on the <a href="/account">account page</a>. Usage is then billed monthly in arrears through Stripe. Until a card is added, the rate limit is 20 requests per minute.</li>
       <li>Cancel any time from the billing portal, reached from the <a href="/account">account page</a>. The account page also shows this month's scrape count and estimated cost.</li>
     </ul>
 

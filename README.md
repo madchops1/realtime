@@ -23,7 +23,7 @@ a real browser first.
 
 - **A plugin for your AI tools.** One install per tool, one account for all of them.
 - **An HTTP API** for your own code: `POST /v1/scrape` with a URL, get JSON back.
-- **Hosted or self-hosted.** Use [realtimefetch.com](https://realtimefetch.com) at $0.01 per page, or run the scraper yourself.
+- **Hosted or self-hosted.** Use [realtimefetch.com](https://realtimefetch.com): 100 free scrapes with no card, then $0.01 per page. Or run the scraper yourself.
 
 ## Install the plugin
 

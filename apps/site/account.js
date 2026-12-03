@@ -1,5 +1,5 @@
 // Account page: sign in with Google or GitHub (a session cookie) or with an API key (kept in sessionStorage
-// only), finish signing up, view usage, manage billing, rotate the key.
+// only), start the free trial, add a card, view usage, manage billing, rotate the key.
 (function () {
   'use strict';
 
@@ -38,6 +38,7 @@
   };
 
   var STATUS = {
+    trial: { label: 'Free trial', badge: 'badge-ok', notice: '' },
     active: { label: 'Active', badge: 'badge-ok', notice: '' },
     past_due: {
       label: 'Past due',
@@ -47,7 +48,7 @@
     canceled: {
       label: 'Canceled',
       badge: 'badge-bad',
-      notice: 'This subscription is canceled, so the key no longer works for scraping. To start again, choose “Get an API key”.',
+      notice: 'This subscription is canceled, so the key no longer works for scraping. To start again, choose “Add a card”.',
     },
   };
 
@@ -62,16 +63,61 @@
     return store.get() || undefined;
   };
 
+  // Set by the sign-up page so that, back from Google or GitHub, the free trial starts without another click.
+  var SIGNUP_FLAG = 'rtf_signup';
+  var signupIntent = {
+    set: function () {
+      try {
+        sessionStorage.setItem(SIGNUP_FLAG, '1');
+      } catch (_) {
+        // Without it the person presses “Start free” themselves.
+      }
+    },
+    take: function () {
+      try {
+        var had = sessionStorage.getItem(SIGNUP_FLAG) === '1';
+        sessionStorage.removeItem(SIGNUP_FLAG);
+        return had;
+      } catch (_) {
+        return false;
+      }
+    },
+  };
+
   function showFinish(email) {
     $('signin').hidden = true;
     $('dashboard').hidden = true;
     $('finish-email').textContent = email || 'your account';
     $('finish').hidden = false;
+    $('link-existing').hidden = false;
+  }
+
+  /** Shows a key that can only be shown now. `first`: the account's first key, not a replacement. */
+  function showNewKey(apiKey, first) {
+    $('new-key-title').textContent = first ? 'Your API key' : 'Your new API key';
+    $('new-key-note').textContent = first
+      ? 'Claude Code, Claude and ChatGPT sign in through your browser and do not need it. Cursor, Codex, the other tools and the API do.'
+      : 'The previous key has stopped working, so update it wherever you use it, including REALTIME_API_KEY for the Claude Code plugin.';
+    $('new-key-value').textContent = apiKey;
+    $('new-key').hidden = false;
+  }
+
+  /** Starts the free trial for the signed-in person and opens their dashboard. */
+  async function startTrial(email) {
+    try {
+      var data = await RTF.request('/v1/billing/trial', { method: 'POST', body: {} });
+      if (data && data.apiKey) showNewKey(data.apiKey, true);
+      await loadAccount(undefined);
+    } catch (err) {
+      showFinish(email);
+      RTF.showError($('finish-error'), 'Could not start your free trial: ' + err.message);
+    }
   }
 
   function showSignin(message) {
     $('dashboard').hidden = true;
     $('finish').hidden = true;
+    $('link-existing').hidden = true;
     $('signin').hidden = false;
     $('new-key').hidden = true;
     $('new-key-value').textContent = '';
@@ -90,9 +136,36 @@
     badge.textContent = status.label;
     badge.className = 'badge ' + status.badge;
 
+    var free = data.freeScrapes;
+    var left = free ? Math.max(0, free.granted - free.used) : 0;
+    var onTrial = data.status === 'trial';
+    var price = data.pricePerScrapeUsd ? RTF.formatUsd(data.pricePerScrapeUsd) : '';
+    var noticeText = status.notice;
+    if (onTrial && left === 0) {
+      noticeText = 'Your free scrapes are used up, so scraping is paused. Add a card to keep going at ' + price + ' per successful scrape.';
+    }
     var notice = $('status-notice');
-    notice.textContent = status.notice;
-    notice.hidden = !status.notice;
+    notice.textContent = noticeText;
+    notice.hidden = !noticeText;
+
+    // The free-scrapes panel stays while there is a trial to finish or free scrapes left to use.
+    $('trial').hidden = !(free && (onTrial || left > 0));
+    if (free) {
+      $('trial-left').textContent = RTF.formatInt(left);
+      $('trial-granted').textContent = 'of ' + RTF.formatInt(free.granted) + ' free scrapes';
+      $('trial-used').textContent = RTF.formatInt(free.used);
+      $('trial-price').textContent = price;
+      $('trial-note').textContent = onTrial
+        ? 'There is no card on file. When the free scrapes run out, scraping stops until you add one. Free scrapes you have left are still free after that.'
+        : 'These are used first. After that, scrapes are billed to your card.';
+    }
+    var needsCard = onTrial || data.status === 'canceled';
+    $('add-card-button').hidden = !needsCard;
+    $('portal-button').hidden = onTrial;
+    $('portal-help').hidden = onTrial;
+    $('month').hidden = onTrial;
+    // A trial account can be swapped for one the person already pays for.
+    $('link-existing').hidden = !(onTrial && !store.get());
 
     $('acct-scrapes').textContent = RTF.formatInt(usage.scrapes);
     $('acct-limit').textContent = data.monthlyScrapeLimit ? 'of ' + RTF.formatInt(data.monthlyScrapeLimit) + ' per month' : '';
@@ -193,8 +266,7 @@
         if (!data || !data.apiKey) throw new Error('The API did not return a new key.');
         // Only a tab that signed in with the old key needs the new one to keep working.
         if (store.get()) store.set(data.apiKey);
-        $('new-key-value').textContent = data.apiKey;
-        $('new-key').hidden = false;
+        showNewKey(data.apiKey, false);
         if (data.keyPrefix) $('acct-prefix').textContent = data.keyPrefix;
         $('new-key').scrollIntoView({ block: 'center' });
       });
@@ -218,31 +290,35 @@
     $('signout-button').addEventListener('click', signOut);
     $('finish-signout').addEventListener('click', signOut);
 
-    $('finish-checkout').addEventListener('click', async function () {
-      var button = $('finish-checkout');
+    $('finish-start').addEventListener('click', async function () {
+      var button = $('finish-start');
       RTF.showError($('finish-error'), '');
       RTF.setBusy(button, true);
-      try {
-        var data = await RTF.request('/v1/billing/checkout', { method: 'POST', body: {} });
+      await startTrial($('finish-email').textContent);
+      RTF.setBusy(button, false);
+    });
+
+    $('add-card-button').addEventListener('click', function () {
+      withButton($('add-card-button'), 'Opening checkout…', async function () {
+        var data = await RTF.request('/v1/billing/checkout', { method: 'POST', key: keyOrSession(), body: {} });
         if (!data || !data.url) throw new Error('The API did not return a checkout link.');
         window.location.assign(data.url);
-      } catch (err) {
-        RTF.setBusy(button, false);
-        RTF.showError($('finish-error'), 'Could not start checkout: ' + err.message);
-      }
+      });
     });
 
     $('link-form').addEventListener('submit', async function (event) {
       event.preventDefault();
       var button = $('link-button');
-      RTF.showError($('finish-error'), '');
+      RTF.showError($('link-error'), '');
       RTF.setBusy(button, true);
       try {
         await RTF.request('/v1/account/link-key', { method: 'POST', body: { apiKey: $('link-input').value.trim() } });
         $('link-input').value = '';
+        $('link-existing').open = false;
+        $('new-key').hidden = true;
         await loadAccount(undefined);
       } catch (err) {
-        RTF.showError($('finish-error'), err.message);
+        RTF.showError($('link-error'), err.message);
       } finally {
         RTF.setBusy(button, false);
       }
@@ -255,14 +331,25 @@
     start();
   }
 
-  /** Works out which screen to show: the dashboard, the last signup step, or sign-in. */
+  /** Works out which screen to show: the dashboard, the start of the free trial, or sign-in. */
   async function start() {
     var params = new URLSearchParams(window.location.search);
     var signup = params.get('signup') === '1';
     var error = SIGN_IN_ERRORS[params.get('error')] || '';
+    // Back from Stripe Checkout after adding a card: confirm it, so the account is active before it is shown.
+    var checkoutSession = params.get('session_id');
+    if (checkoutSession) {
+      try {
+        await RTF.request('/v1/billing/session?session_id=' + encodeURIComponent(checkoutSession));
+      } catch (_) {
+        // Stripe's webhook activates the account as well; the dashboard shows where things stand.
+      }
+      window.history.replaceState(null, '', window.location.pathname);
+    }
     if (signup) {
+      signupIntent.set();
       $('page-title').textContent = 'Create your account';
-      $('signin-lead').textContent = 'Sign in to create your account. You will add a card on the next step and get your API key straight after.';
+      $('signin-lead').textContent = 'Sign in to start with 100 free scrapes. No card needed.';
     }
 
     var saved = store.get();
@@ -280,7 +367,7 @@
     (me.providers || []).forEach(function (provider) {
       var link = document.querySelector('[data-provider="' + provider + '"]');
       if (!link) return;
-      link.href = API + '/auth/' + provider + '/start?next=' + (signup ? 'checkout' : 'account');
+      link.href = API + '/auth/' + provider + '/start?next=account';
       link.hidden = false;
       $('sso').hidden = false;
     });
@@ -290,7 +377,10 @@
       $('key-signin').classList.add('only');
     }
 
-    if (me.signedIn && me.hasAccount) loadAccount(undefined);
+    if (me.signedIn && me.hasAccount) {
+      signupIntent.take();
+      loadAccount(undefined);
+    } else if (me.signedIn && signupIntent.take()) startTrial(me.email);
     else if (me.signedIn) showFinish(me.email);
     else if (error) RTF.showError($('signin-error'), error);
   }

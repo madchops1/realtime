@@ -3,6 +3,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
+import { generateKey } from '../src/accounts.js';
 import { buildApp } from '../src/app.js';
 import { setStripeForTest, toAccountStatus, type StripeLike } from '../src/billing.js';
 import { config } from '../src/config.js';
@@ -236,6 +237,112 @@ describe('authenticated scraping', () => {
 
     await app.inject(event('customer.subscription.updated', 'active'));
     assert.equal((await scrapeAs(key, `${origin}/article`, { maxAge: 0 })).statusCode, 200);
+  });
+});
+
+describe('free trial', () => {
+  async function trialAccount(freeScrapes: number): Promise<string> {
+    const key = generateKey();
+    await store.createAccount({
+      customerId: 'cus_1',
+      email: 'dev@example.com',
+      keyHash: key.keyHash,
+      keyPrefix: key.keyPrefix,
+      status: 'trial',
+      freeScrapes,
+      createdAt: new Date().toISOString(),
+    });
+    return key.apiKey;
+  }
+  const fresh = (key: string) => scrapeAs(key, `${origin}/article`, { maxAge: 0 });
+
+  it('scrapes without a card and without billing, up to the allowance', async () => {
+    const key = await trialAccount(2);
+    assert.equal((await fresh(key)).statusCode, 200);
+    // A cached repeat and an error page do not use up the allowance.
+    assert.equal((await scrapeAs(key, `${origin}/article`)).json().data.cached, true);
+    assert.equal((await scrapeAs(key, `${origin}/missing`)).statusCode, 200);
+    assert.equal((await fresh(key)).statusCode, 200);
+
+    const ended = await fresh(key);
+    assert.equal(ended.statusCode, 402);
+    assert.equal(ended.json().error.code, 'TRIAL_ENDED');
+    assert.match(ended.json().error.message, /2 free scrapes are used up.*realtimefetch\.com\/account/);
+
+    assert.equal(usage.length, 0);
+    assert.equal(await store.getUsage('cus_1', currentPeriod()), 0);
+    assert.deepEqual(await store.listUsage(), []);
+
+    const account = (await app.inject({ url: '/v1/account', headers: { authorization: `Bearer ${key}` } })).json().data;
+    assert.equal(account.status, 'trial');
+    assert.deepEqual(account.freeScrapes, { granted: 2, used: 2 });
+    assert.equal(account.usage.scrapes, 0);
+  });
+
+  it('tells an MCP client why, as a tool result', async () => {
+    const key = await trialAccount(0 + 1);
+    await fresh(key);
+    const call = (method: string, params: object) =>
+      app.inject({
+        method: 'POST',
+        url: '/mcp',
+        headers: { authorization: `Bearer ${key}`, accept: 'application/json, text/event-stream' },
+        payload: { jsonrpc: '2.0', id: 1, method, params },
+      });
+    assert.equal((await call('tools/list', {})).statusCode, 200);
+    const res = await call('tools/call', { name: 'scrape', arguments: { url: `${origin}/article`, fresh: true } });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().result.isError, true);
+    assert.match(res.json().result.content[0].text, /TRIAL_ENDED: Your 1 free scrapes are used up/);
+  });
+
+  it('has its own, lower rate limit', async () => {
+    const key = await trialAccount(100);
+    config.trialRateLimitPerMinute = 1;
+    assert.equal((await fresh(key)).statusCode, 200);
+    assert.equal((await fresh(key)).json().error.code, 'RATE_LIMITED');
+    config.trialRateLimitPerMinute = 20;
+  });
+
+  it('adds a card to the same account, keeps what is left free, then bills', async () => {
+    const key = await trialAccount(2);
+    await fresh(key);
+
+    const checkout = await app.inject({ method: 'POST', url: '/v1/billing/checkout', headers: { authorization: `Bearer ${key}` }, payload: {} });
+    assert.equal(checkout.statusCode, 200);
+    const args = stripeCalls[0].args as { customer: string; success_url: string; customer_email?: string };
+    assert.equal(args.customer, 'cus_1');
+    assert.equal(args.customer_email, undefined);
+    assert.equal(args.success_url, 'https://realtimefetch.com/account?session_id={CHECKOUT_SESSION_ID}');
+
+    // Coming back from Stripe activates the account and does not issue a second key.
+    const back = await app.inject({ url: '/v1/billing/session?session_id=cs_test_1234567890' });
+    assert.equal(back.json().data.alreadyIssued, true);
+    assert.equal(back.json().data.apiKey, undefined);
+    assert.equal((await store.getAccount('cus_1'))?.status, 'active');
+
+    await fresh(key); // the second free one
+    assert.equal(usage.length, 0);
+    await fresh(key);
+    assert.equal(usage.length, 1);
+    assert.equal(await store.getUsage('cus_1', currentPeriod()), 1);
+
+    // With a card on file there is nothing more to check out.
+    const again = await app.inject({ method: 'POST', url: '/v1/billing/checkout', headers: { authorization: `Bearer ${key}` }, payload: {} });
+    assert.equal(again.json().data.url, 'https://realtimefetch.com/account');
+  });
+
+  it('activates through the webhook too', async () => {
+    const key = await trialAccount(0);
+    assert.equal((await fresh(key)).statusCode, 402);
+    await app.inject({
+      method: 'POST',
+      url: '/v1/billing/webhook',
+      headers: { 'stripe-signature': 'good', 'content-type': 'application/json' },
+      payload: JSON.stringify({ type: 'customer.subscription.created', data: { object: { customer: 'cus_1', status: 'active' } } }),
+    });
+    assert.equal((await fresh(key)).statusCode, 200);
+    assert.equal(usage.length, 1);
   });
 });
 

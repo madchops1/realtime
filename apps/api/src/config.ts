@@ -52,6 +52,10 @@ export const config = {
   pricePerScrapeUsd: 0.01,
   /** Ceiling on billable scrapes per account per calendar month (UTC). */
   monthlyScrapeLimit: int(env.MONTHLY_SCRAPE_LIMIT, 50_000),
+  /** Free scrapes a new account gets before a card is needed. 0 turns the trial off. */
+  trialScrapes: int(env.TRIAL_SCRAPES, 100),
+  /** Requests per minute for an account with no card on file. */
+  trialRateLimitPerMinute: int(env.TRIAL_RATE_LIMIT_PER_MINUTE, 20),
   /** Stripe Billing Meter event name. */
   meterEventName: env.STRIPE_METER_EVENT ?? 'scrape',
 

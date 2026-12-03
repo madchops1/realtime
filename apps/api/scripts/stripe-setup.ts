@@ -59,7 +59,7 @@ for await (const endpoint of stripe.webhookEndpoints.list({ limit: 100 })) {
 }
 const webhook = await stripe.webhookEndpoints.create({
   url: webhookUrl,
-  enabled_events: ['customer.subscription.updated', 'customer.subscription.deleted'],
+  enabled_events: ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'],
   description: 'Realtime Fetch: subscription status',
 });
 console.log(`webhook    ${webhook.id} -> ${webhookUrl}`);

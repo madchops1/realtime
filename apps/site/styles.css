@@ -106,6 +106,10 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.875em; }
 .nav { display: flex; align-items: center; gap: clamp(0.9rem, 2.4vw, 2rem); font-size: 0.94rem; }
 .nav a { color: inherit; text-decoration: none; opacity: 0.78; }
 .nav a:hover, .nav a[aria-current="page"] { opacity: 1; }
+.nav a.btn { opacity: 1; }
+.nav a.btn-primary { color: #fff; }
+.nav-gh { display: inline-flex; align-items: center; gap: 0.4rem; }
+.nav-gh svg { flex: none; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -171,7 +175,6 @@ p.wrap.error-text { padding-block: 0.8rem; margin: 0 auto; background: var(--bad
 .home .site-header .btn-primary { background: #fff; color: var(--ink); }
 .home .site-header .btn-primary:hover { background: var(--live); }
 .home .site-header :focus-visible { outline-color: var(--live); }
-.home #checkout-error { position: relative; z-index: 21; }
 .hero .btn-primary { background: #fff; color: var(--ink); box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55); }
 .hero .btn-primary:hover { background: var(--live); color: var(--ink); }
 .hero .btn-secondary { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
@@ -362,6 +365,9 @@ p.wrap.error-text { padding-block: 0.8rem; margin: 0 auto; background: var(--bad
   .examples li:nth-child(2) { border-right: 0; }
   .examples li:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .example-wide .example { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .nav-gh span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (max-width: 560px) {
   .examples { grid-template-columns: 1fr; }
