@@ -8,6 +8,7 @@ import { hashKey } from './accounts.js';
 import { createCheckoutUrl, registerBillingRoutes } from './billing.js';
 import { config } from './config.js';
 import { accountOf, fromOwnPage, identityFor, registerLoginRoutes, siteOrigins } from './login.js';
+import { getExtensions } from './extensions.js';
 import { buildMcpServer } from './mcp.js';
 import {
   accountForAccessToken,
@@ -154,6 +155,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     }
 
     if (PUBLIC_PATHS.has(path) || OAUTH_PUBLIC_PATHS.has(path) || path.startsWith('/auth/')) return;
+    if (getExtensions().some((e) => e.selfAuthenticatedPrefixes.some((prefix) => path.startsWith(prefix)))) return;
     const key = presentedKey(req);
     let account: Account | undefined;
     if (!key && SESSION_PATHS.has(path) && (req.method === 'GET' || fromOwnPage(req, siteOrigins()))) {
@@ -215,6 +217,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     registerBillingRoutes(app);
     registerOAuthRoutes(app);
     registerLoginRoutes(app, { checkoutUrl: createCheckoutUrl });
+    for (const extension of getExtensions()) extension.register(app);
   }
 
   app.post('/v1/scrape', async (req, reply) => {

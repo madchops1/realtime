@@ -5,6 +5,7 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  ScanCommand,
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { config } from './config.js';
@@ -42,8 +43,28 @@ export interface Store {
   getOAuth(kind: OAuthKind, id: string): Promise<OAuthRecord | undefined>;
   /** Removes the record and returns it, so that only one caller can ever use it. */
   takeOAuth(kind: OAuthKind, id: string): Promise<OAuthRecord | undefined>;
+  /** Every account. Reads the whole table: for operator tooling, not for request paths. */
+  listAccounts(): Promise<Account[]>;
+  /** Every monthly usage counter. Reads the whole table, like `listAccounts`. */
+  listUsage(): Promise<UsageRow[]>;
+  /** A small operator-settings document, by name. */
+  getSetting(name: string): Promise<Record<string, unknown> | undefined>;
+  putSetting(name: string, value: Record<string, unknown>): Promise<void>;
   /** Adds one to a support-responder counter and returns the new count. `expiresAt` is in epoch seconds. */
   countSupport(key: string, expiresAt: number): Promise<number>;
+}
+
+export interface UsageRow {
+  customerId: string;
+  /** Calendar month in UTC, e.g. "2026-12". */
+  period: string;
+  scrapes: number;
+}
+
+/** "USAGE#<customerId>#<YYYY-MM>" -> its parts. Customer ids never contain "#". */
+function parseUsageKey(key: string, scrapes: number): UsageRow | undefined {
+  const [kind, customerId, period] = key.split('#');
+  return kind === 'USAGE' && customerId && period ? { customerId, period, scrapes } : undefined;
 }
 
 /** OAuth server records, plus sign-in records: a pending provider login, a browser session, a linked identity. */
@@ -108,6 +129,20 @@ export class MemoryStore implements Store {
   async countSupport(key: string) {
     return this.bump(`SUPPORT#${key}`, 1);
   }
+  async listAccounts() {
+    return [...this.accounts.values()].map((account) => ({ ...account }));
+  }
+  async listUsage() {
+    return [...this.counters].flatMap(([key, n]) => parseUsageKey(key, n) ?? []);
+  }
+  readonly settings = new Map<string, Record<string, unknown>>();
+  async getSetting(name: string) {
+    const value = this.settings.get(name);
+    return value && structuredClone(value);
+  }
+  async putSetting(name: string, value: Record<string, unknown>) {
+    this.settings.set(name, structuredClone(value));
+  }
 }
 
 /**
@@ -117,6 +152,7 @@ export class MemoryStore implements Store {
  *   USAGE#<customerId>#<YYYY-MM> billable scrapes in one month
  *   OAUTH#<kind>#<id>           an OAuth client, authorization code or token (id is a hash for secrets);
  *                               short-lived ones expire through `ttl`
+ *   SETTING#<name>              an operator-settings document
  *   SUPPORT#<key>               a support-responder reply counter (per sender or overall, per day);
  *                               expires through `ttl`
  */
@@ -230,6 +266,38 @@ export class DynamoStore implements Store {
   }
   countSupport(key: string, expiresAt: number) {
     return this.add(`SUPPORT#${key}`, 1, expiresAt);
+  }
+  private async scanPrefix(prefix: string): Promise<Array<Record<string, unknown>>> {
+    const items: Array<Record<string, unknown>> = [];
+    let start: Record<string, unknown> | undefined;
+    do {
+      const page = await this.db.send(
+        new ScanCommand({
+          TableName: this.table,
+          FilterExpression: 'begins_with(pk, :p)',
+          ExpressionAttributeValues: { ':p': prefix },
+          ExclusiveStartKey: start,
+        }),
+      );
+      items.push(...(page.Items ?? []));
+      start = page.LastEvaluatedKey;
+    } while (start);
+    return items;
+  }
+  async listAccounts() {
+    return (await this.scanPrefix('CUST#')).flatMap((item) => toAccount(item) ?? []);
+  }
+  async listUsage() {
+    return (await this.scanPrefix('USAGE#')).flatMap((item) => parseUsageKey(String(item.pk), Number(item.n ?? 0)) ?? []);
+  }
+  async getSetting(name: string) {
+    const out = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: { pk: `SETTING#${name}` }, ConsistentRead: true }),
+    );
+    return out.Item?.data as Record<string, unknown> | undefined;
+  }
+  async putSetting(name: string, value: Record<string, unknown>) {
+    await this.db.send(new PutCommand({ TableName: this.table, Item: { pk: `SETTING#${name}`, data: value } }));
   }
 }
 
