@@ -67,8 +67,7 @@
 
     <h2 id="install">Install</h2>
     <p>Every install uses the same account. Choose <em>Sign up</em> and sign in with Google or GitHub: your first 100 scrapes are free and need no card. Your API key is shown once, right after you sign up. It starts with <code>rt_live_</code>; if you miss it, rotate the key on the <a href="/account">account page</a> to get a new one.</p>
-    <p>Claude Code, Claude and ChatGPT sign in through your browser and need no key. The other tools read the key from an environment variable, so set it once in your shell profile (<code>~/.zshrc</code> or <code>~/.bashrc</code>) and restart the tool:</p>
-    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>export REALTIME_API_KEY="rt_live_..."</code></pre></div>
+    <p>Every tool below signs in through your browser, so there is no key to copy or set. If a tool's sign-in does not work for you, or it runs on a machine with no browser, <a href="#install-key">send your API key instead</a>.</p>
 
     <h3 id="install-claude-code">Claude Code</h3>
     <p>The plugin does two things: any URL you paste in a prompt is fetched automatically and added to Claude's context (up to 3 per prompt), and Claude gets a <code>scrape</code> tool it can call for other pages.</p>
@@ -89,8 +88,7 @@
     </table></div>
     <p>If you only want the <code>scrape</code> tool, without automatic link reading, add the server on its own instead and sign in the same way:</p>
     <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>claude mcp add --transport http realtime https://api.realtimefetch.com/mcp</code></pre></div>
-    <p>To use your API key in place of the browser sign-in, add <code>--header "Authorization: Bearer $REALTIME_API_KEY"</code> to that command.</p>
-
+    
     <h3 id="install-claude">Claude (web and desktop)</h3>
     <ol>
       <li>Open <strong>Customize → Connectors → Add → Add custom connector</strong>. On a Team or Enterprise plan an owner adds it first, under <strong>Organization settings → Connectors → Add → Custom → Web</strong>.</li>
@@ -103,65 +101,64 @@
     <ol>
       <li>Open <a href="https://chatgpt.com/plugins">chatgpt.com/plugins</a>, choose <strong>+</strong>, then <strong>Add custom MCP server</strong>.</li>
       <li>Name it <code>Realtime Fetch</code> and enter the server URL <code>https://api.realtimefetch.com/mcp</code>.</li>
-      <li>Leave authentication on <strong>OAuth</strong>, acknowledge the notice and choose <strong>Create</strong>. A Realtime Fetch page opens in your browser.</li>
-      <li>Sign in, or paste your API key, and choose <strong>Allow</strong>.</li>
+      <li>Leave authentication on <strong>OAuth</strong>, tick <strong>I understand and want to continue</strong> and choose <strong>Create as a plugin</strong>.</li>
+      <li>When the Realtime Fetch page opens, sign in, or paste your API key, and choose <strong>Allow</strong>.</li>
+      <li>Install the plugin, start a new chat, type <code>@</code> and choose Realtime Fetch.</li>
     </ol>
-    <div class="notice"><p>OpenAI decides which ChatGPT plans can add a custom MCP server. If you do not see the option, your plan or workspace does not allow it yet.</p></div>
-    <p>In the ChatGPT desktop app you can also add it under <strong>Settings → MCP servers → Add server → Streamable HTTP</strong>, with the same URL and <code>REALTIME_API_KEY</code> as the bearer token environment variable.</p>
+    <div class="notice"><p>OpenAI decides which ChatGPT plans can add a custom MCP server, and it is done on the web, not in the mobile apps. If you do not see the option, your plan or workspace does not allow it yet.</p></div>
+    <p>The ChatGPT desktop app has its own server list, shared with Codex. See <a href="#install-codex">Codex</a>.</p>
 
     <h3 id="connected-apps">How signing in works</h3>
-    <p>Claude Code, Claude and ChatGPT connect with OAuth. You approve the connection once on a realtimefetch.com page, by signing in or pasting your API key, and the app receives its own access token. The app never sees your key, and its token can only read pages. It cannot rotate your key or open your billing.</p>
+    <p>A tool that signs in through your browser connects with OAuth. You approve the connection once on a realtimefetch.com page, by signing in or pasting your API key, and the app receives its own access token. The app never sees your key, and its token can only read pages. It cannot rotate your key or open your billing.</p>
     <p>Pages a connected app reads are billed to your account like any other scrape. To disconnect every connected app at once, rotate your key on the <a href="/account">account page</a>; each app then has to sign in again.</p>
 
     <h3 id="install-cursor">Cursor</h3>
-    <p>Add the server to <code>~/.cursor/mcp.json</code> for every project, or <code>.cursor/mcp.json</code> for one. Cursor reads the key from your environment.</p>
+    <p>Add the server to <code>~/.cursor/mcp.json</code> for every project, or <code>.cursor/mcp.json</code> for one. <a href="cursor://anysphere.cursor-deeplink/mcp/install?name=realtime&amp;config=eyJ1cmwiOiJodHRwczovL2FwaS5yZWFsdGltZWZldGNoLmNvbS9tY3AifQ%3D%3D">Add to Cursor in one click</a>, or paste this yourself:</p>
     <div class="code"><div class="code-head"><span>~/.cursor/mcp.json</span></div><pre><code>{
   "mcpServers": {
     "realtime": {
-      "url": "https://api.realtimefetch.com/mcp",
-      "headers": { "Authorization": "Bearer ${env:REALTIME_API_KEY}" }
+      "url": "https://api.realtimefetch.com/mcp"
     }
   }
 }</code></pre></div>
+    <p>Then open Cursor's MCP settings. <strong>realtime</strong> is listed as needing authentication: choose it, and on the Realtime Fetch page that opens, sign in and choose <strong>Allow</strong>.</p>
 
     <h3 id="install-vscode">VS Code (GitHub Copilot)</h3>
-    <p>Add the server to a <code>.mcp.json</code> file in your workspace root, or to <code>~/.copilot/mcp-config.json</code> for every workspace. The key is read from your environment; only the braced <code>${NAME}</code> form is expanded.</p>
+    <p>Add the server to a <code>.mcp.json</code> file in your workspace root, or to <code>~/.copilot/mcp-config.json</code> for every workspace.</p>
     <div class="code"><div class="code-head"><span>.mcp.json</span></div><pre><code>{
   "mcpServers": {
     "realtime": {
       "type": "http",
-      "url": "https://api.realtimefetch.com/mcp",
-      "headers": { "Authorization": "Bearer ${REALTIME_API_KEY}" }
+      "url": "https://api.realtimefetch.com/mcp"
     }
   }
 }</code></pre></div>
-    <p>You can also run <strong>MCP: Add Server</strong> from the Command Palette, choose <strong>HTTP</strong>, and enter the same URL and header.</p>
+    <p>You can also run <strong>MCP: Add Server</strong> from the Command Palette, choose <strong>HTTP</strong> and enter the same URL. When the server starts, VS Code asks to sign in to it: allow that (or choose <strong>Authenticate</strong> in the server's actions), then sign in on the Realtime Fetch page and choose <strong>Allow</strong>.</p>
 
     <h3 id="install-codex">Codex</h3>
-    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>codex mcp add realtime \
-  --url https://api.realtimefetch.com/mcp \
-  --bearer-token-env-var REALTIME_API_KEY</code></pre></div>
-    <p>Or add it to <code>~/.codex/config.toml</code> yourself:</p>
+    <p>Add the server, then sign in:</p>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>codex mcp add realtime --url https://api.realtimefetch.com/mcp
+codex mcp login realtime</code></pre></div>
+    <p>The second command opens the Realtime Fetch page in your browser: sign in and choose <strong>Allow</strong>. On a machine with no browser, add <code>--no-browser</code> and follow the prompts.</p>
+    <p>Or add it to <code>~/.codex/config.toml</code> yourself, then run the login command:</p>
     <div class="code"><div class="code-head"><span>~/.codex/config.toml</span></div><pre><code>[mcp_servers.realtime]
-url = "https://api.realtimefetch.com/mcp"
-bearer_token_env_var = "REALTIME_API_KEY"</code></pre></div>
+url = "https://api.realtimefetch.com/mcp"</code></pre></div>
+    <p>The ChatGPT desktop app and the Codex IDE extension share that configuration. To add the server from the desktop app, open <strong>Settings → MCP servers → Add server</strong>, choose <strong>Streamable HTTP</strong> and enter the URL. Save, choose <strong>Restart</strong>, then choose <strong>Authenticate</strong> next to the server.</p>
 
     <h3 id="install-gemini">Gemini CLI</h3>
-    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>gemini mcp add --transport http \
-  --header "Authorization: Bearer $REALTIME_API_KEY" \
-  realtime https://api.realtimefetch.com/mcp</code></pre></div>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>gemini mcp add --transport http realtime https://api.realtimefetch.com/mcp</code></pre></div>
+    <p>Then start Gemini CLI and run <code>/mcp auth realtime</code>. The Realtime Fetch page opens in your browser: sign in and choose <strong>Allow</strong>. This needs a browser on the same machine.</p>
     <p>Or add it to <code>~/.gemini/settings.json</code>. Gemini CLI uses <code>httpUrl</code> for this kind of server:</p>
     <div class="code"><div class="code-head"><span>~/.gemini/settings.json</span></div><pre><code>{
   "mcpServers": {
     "realtime": {
-      "httpUrl": "https://api.realtimefetch.com/mcp",
-      "headers": { "Authorization": "Bearer $REALTIME_API_KEY" }
+      "httpUrl": "https://api.realtimefetch.com/mcp"
     }
   }
 }</code></pre></div>
 
     <h3 id="install-windsurf">Windsurf</h3>
-    <p>Open <strong>Settings → Tools → Windsurf Settings → Add Server</strong>, or edit <code>mcp_config.json</code> directly, then refresh the server list.</p>
+    <p>Windsurf sends your API key, so <a href="#install-key">set <code>REALTIME_API_KEY</code></a> first. Open <strong>Settings → Tools → Windsurf Settings → Add Server</strong>, or edit <code>mcp_config.json</code> directly, then refresh the server list.</p>
     <div class="code"><div class="code-head"><span>mcp_config.json</span></div><pre><code>{
   "mcpServers": {
     "realtime": {
@@ -170,6 +167,21 @@ bearer_token_env_var = "REALTIME_API_KEY"</code></pre></div>
     }
   }
 }</code></pre></div>
+
+    <h3 id="install-key">Use your API key instead</h3>
+    <p>Any tool can send your API key in place of the browser sign-in. The key is shown once, right after you sign up; if you did not keep it, rotate it on the <a href="/account">account page</a>. Set it in your shell profile (<code>~/.zshrc</code> or <code>~/.bashrc</code>) and restart the tool:</p>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>export REALTIME_API_KEY="rt_live_..."</code></pre></div>
+    <p>Then add the key to the tool's server entry:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">What to add</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Claude Code</th><td><code>--header "Authorization: Bearer $REALTIME_API_KEY"</code> on the <code>claude mcp add</code> command</td></tr>
+        <tr><th scope="row">Cursor</th><td><code>"headers": { "Authorization": "Bearer ${env:REALTIME_API_KEY}" }</code></td></tr>
+        <tr><th scope="row">VS Code</th><td><code>"headers": { "Authorization": "Bearer ${REALTIME_API_KEY}" }</code>. Only the braced form is expanded.</td></tr>
+        <tr><th scope="row">Codex</th><td><code>--bearer-token-env-var REALTIME_API_KEY</code> on <code>codex mcp add</code>, or <code>bearer_token_env_var = "REALTIME_API_KEY"</code> in <code>config.toml</code></td></tr>
+        <tr><th scope="row">Gemini CLI</th><td><code>--header "Authorization: Bearer $REALTIME_API_KEY"</code> on <code>gemini mcp add</code></td></tr>
+      </tbody>
+    </table></div>
 
     <h3 id="install-other">Any other MCP client</h3>
     <p>Point it at <code>https://api.realtimefetch.com/mcp</code> over Streamable HTTP. A client that supports OAuth needs nothing else: it opens the sign-in page for you. Otherwise send your key as <code>Authorization: Bearer rt_live_...</code> or in an <code>x-api-key</code> header. A client that only speaks stdio can bridge with <a href="https://github.com/geelen/mcp-remote">mcp-remote</a>.</p>

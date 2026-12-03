@@ -127,64 +127,57 @@
           <ol class="steps">
             <li>Open <a href="https://chatgpt.com/plugins">chatgpt.com/plugins</a>, choose <strong>+</strong>, then <strong>Add custom MCP server</strong>.</li>
             <li>Name it <code>Realtime Fetch</code>, enter the server URL and leave authentication on <strong>OAuth</strong>.<div class="code"><div class="code-head"><span>Server URL</span></div><pre><code>https://api.realtimefetch.com/mcp</code></pre></div></li>
-            <li>Choose <strong>Create</strong>. A Realtime Fetch page opens: sign in, or paste your API key, and choose <strong>Allow</strong>.</li>
+            <li>Tick <strong>I understand and want to continue</strong> and choose <strong>Create as a plugin</strong>. When the Realtime Fetch page opens, sign in, or paste your API key, and choose <strong>Allow</strong>.</li>
           </ol>
           <p class="muted small"><a href="/docs#install-chatgpt">Full ChatGPT setup</a></p>
         </div>
         <div class="install-pane" data-pane="cursor" hidden>
           <h3>Cursor</h3>
-          <p>Add the server to <code>~/.cursor/mcp.json</code>, or to <code>.cursor/mcp.json</code> in one project.</p>
+          <p>Add the server to <code>~/.cursor/mcp.json</code>, or to <code>.cursor/mcp.json</code> in one project. No API key needed.</p>
           <ol class="steps">
-            <li><strong>Set your key</strong> as an environment variable.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">export</span> REALTIME_API_KEY=<span class="tk-s">"rt_live_..."</span></code></pre></div></li>
-            <li><strong>Add the server.</strong> <a href="cursor://anysphere.cursor-deeplink/mcp/install?name=realtime&amp;config=eyJ1cmwiOiJodHRwczovL2FwaS5yZWFsdGltZWZldGNoLmNvbS9tY3AiLCJoZWFkZXJzIjp7IkF1dGhvcml6YXRpb24iOiJCZWFyZXIgJHtlbnY6UkVBTFRJTUVfQVBJX0tFWX0ifX0%3D">Add to Cursor in one click</a>, or paste this yourself.<div class="code"><div class="code-head"><span>~/.cursor/mcp.json</span></div><pre><code>{
+            <li><strong>Add the server.</strong> <a href="cursor://anysphere.cursor-deeplink/mcp/install?name=realtime&amp;config=eyJ1cmwiOiJodHRwczovL2FwaS5yZWFsdGltZWZldGNoLmNvbS9tY3AifQ%3D%3D">Add to Cursor in one click</a>, or paste this yourself.<div class="code"><div class="code-head"><span>~/.cursor/mcp.json</span></div><pre><code>{
   <span class="tk-s">"mcpServers"</span>: {
     <span class="tk-s">"realtime"</span>: {
-      <span class="tk-s">"url"</span>: <span class="tk-s">"https://api.realtimefetch.com/mcp"</span>,
-      <span class="tk-s">"headers"</span>: { <span class="tk-s">"Authorization"</span>: <span class="tk-s">"Bearer ${env:REALTIME_API_KEY}"</span> }
+      <span class="tk-s">"url"</span>: <span class="tk-s">"https://api.realtimefetch.com/mcp"</span>
     }
   }
 }</code></pre></div></li>
-            <li>Restart Cursor. The <code>scrape</code> tool appears in the agent's tool list.</li>
+            <li><strong>Sign in.</strong> Open Cursor's MCP settings and choose <strong>realtime</strong>, which is listed as needing authentication. A Realtime Fetch page opens: sign in and choose <strong>Allow</strong>.</li>
+            <li>The <code>scrape</code> tool appears in the agent's tool list.</li>
           </ol>
           <p class="muted small"><a href="/docs#install-cursor">Full Cursor setup</a></p>
         </div>
         <div class="install-pane" data-pane="vscode" hidden>
           <h3>VS Code with GitHub Copilot</h3>
-          <p>Add the server to a <code>.mcp.json</code> file in your workspace root. Claude Code reads the same file.</p>
+          <p>Add the server to a <code>.mcp.json</code> file in your workspace root. Claude Code reads the same file. No API key needed.</p>
           <ol class="steps">
-            <li><strong>Set your key</strong> as an environment variable.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">export</span> REALTIME_API_KEY=<span class="tk-s">"rt_live_..."</span></code></pre></div></li>
-            <li><strong>Add the server.</strong><div class="code"><div class="code-head"><span>.mcp.json</span></div><pre><code>{
+            <li><strong>Add the server.</strong> Or skip the file: run <strong>MCP: Add Server</strong> from the Command Palette and choose <strong>HTTP</strong>.<div class="code"><div class="code-head"><span>.mcp.json</span></div><pre><code>{
   <span class="tk-s">"mcpServers"</span>: {
     <span class="tk-s">"realtime"</span>: {
       <span class="tk-s">"type"</span>: <span class="tk-s">"http"</span>,
-      <span class="tk-s">"url"</span>: <span class="tk-s">"https://api.realtimefetch.com/mcp"</span>,
-      <span class="tk-s">"headers"</span>: { <span class="tk-s">"Authorization"</span>: <span class="tk-s">"Bearer ${REALTIME_API_KEY}"</span> }
+      <span class="tk-s">"url"</span>: <span class="tk-s">"https://api.realtimefetch.com/mcp"</span>
     }
   }
 }</code></pre></div></li>
-            <li>Reload the window. Or skip the file and run <strong>MCP: Add Server</strong> from the Command Palette and choose <strong>HTTP</strong>.</li>
+            <li><strong>Sign in.</strong> When the server starts, VS Code asks to sign in to it. Allow that, then sign in on the Realtime Fetch page and choose <strong>Allow</strong>.</li>
           </ol>
           <p class="muted small"><a href="/docs#install-vscode">Full VS Code setup</a></p>
         </div>
         <div class="install-pane" data-pane="codex" hidden>
           <h3>OpenAI Codex</h3>
-          <p>One command. Codex reads the key from your environment each time it starts.</p>
+          <p>Two commands, no API key needed.</p>
           <ol class="steps">
-            <li><strong>Set your key</strong> as an environment variable.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">export</span> REALTIME_API_KEY=<span class="tk-s">"rt_live_..."</span></code></pre></div></li>
-            <li><strong>Add the server.</strong><div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">codex</span> mcp add realtime \
-  --url https://api.realtimefetch.com/mcp \
-  --bearer-token-env-var REALTIME_API_KEY</code></pre></div></li>
+            <li><strong>Add the server.</strong><div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">codex</span> mcp add realtime --url https://api.realtimefetch.com/mcp</code></pre></div></li>
+            <li><strong>Sign in.</strong> A Realtime Fetch page opens in your browser: sign in and choose <strong>Allow</strong>.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">codex</span> mcp login realtime</code></pre></div></li>
           </ol>
           <p class="muted small"><a href="/docs#install-codex">Full Codex setup</a></p>
         </div>
         <div class="install-pane" data-pane="gemini" hidden>
           <h3>Gemini CLI</h3>
-          <p>One command adds the server to your Gemini CLI settings.</p>
+          <p>One command adds the server to your Gemini CLI settings. No API key needed.</p>
           <ol class="steps">
-            <li><strong>Set your key</strong> as an environment variable.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">export</span> REALTIME_API_KEY=<span class="tk-s">"rt_live_..."</span></code></pre></div></li>
-            <li><strong>Add the server.</strong><div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">gemini</span> mcp add --transport http \
-  --header <span class="tk-s">"Authorization: Bearer $REALTIME_API_KEY"</span> \
-  realtime https://api.realtimefetch.com/mcp</code></pre></div></li>
+            <li><strong>Add the server.</strong><div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">gemini</span> mcp add --transport http realtime https://api.realtimefetch.com/mcp</code></pre></div></li>
+            <li><strong>Sign in.</strong> Start Gemini CLI and run this. A Realtime Fetch page opens in your browser: sign in and choose <strong>Allow</strong>.<div class="code"><div class="code-head"><span>Gemini CLI</span></div><pre><code>/mcp auth realtime</code></pre></div></li>
           </ol>
           <p class="muted small"><a href="/docs#install-gemini">Full Gemini CLI setup</a></p>
         </div>

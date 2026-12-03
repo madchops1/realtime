@@ -28,12 +28,12 @@ a real browser first.
 ## Install the plugin
 
 Sign up at [realtimefetch.com](https://realtimefetch.com) with Google or GitHub. Your first 100
-scrapes are free and need no card. You can also skip this step: signing in from Claude Code, Claude
-or ChatGPT for the first time creates the account.
+scrapes are free and need no card. You can also skip this step: signing in from a tool for the first
+time creates the account.
 
-Claude Code, Claude and ChatGPT then sign in through your browser: there is no API key to copy or
-set. Cursor, VS Code, Codex and Gemini CLI send your API key instead, which is covered
-[further down](#tools-that-use-your-api-key).
+Every tool below then signs in through your browser: there is no API key to copy or set. If a
+tool's sign-in does not work for you, or it runs on a machine with no browser, you can
+[send your API key instead](#use-your-api-key-instead).
 
 ### Claude Code
 
@@ -66,26 +66,12 @@ The plugin also adds two commands and two skills:
 ### ChatGPT
 
 1. Open [chatgpt.com/plugins](https://chatgpt.com/plugins), choose **+**, then **Add custom MCP server**.
-2. Enter the URL `https://api.realtimefetch.com/mcp`, leave authentication on **OAuth** and choose **Create**.
-3. On the Realtime Fetch page that opens, sign in or paste your API key, and choose **Allow**.
+2. Enter the URL `https://api.realtimefetch.com/mcp` and leave authentication on **OAuth**.
+3. Tick **I understand and want to continue** and choose **Create as a plugin**.
+4. On the Realtime Fetch page that opens, sign in or paste your API key, and choose **Allow**.
+5. Install the plugin, start a new chat, type `@` and choose Realtime Fetch.
 
-Claude Code, Claude and ChatGPT sign in with OAuth: the app gets its own token and never sees your
-key. Rotating your key disconnects every connected app, and each one signs in again.
-
-### Tools that use your API key
-
-The tools below send your API key with each request. The key starts with `rt_live_` and is shown
-once, on the account page you land on after signing up. If you did not keep it, choose
-**Rotate API key** on the [account page](https://realtimefetch.com/account) to get a new one.
-
-Their configs read the key from an environment variable, so set it in your shell profile
-(`~/.zshrc` or `~/.bashrc`) and restart the tool:
-
-```sh
-export REALTIME_API_KEY="rt_live_..."
-```
-
-#### Cursor
+### Cursor
 
 `~/.cursor/mcp.json`:
 
@@ -93,14 +79,16 @@ export REALTIME_API_KEY="rt_live_..."
 {
   "mcpServers": {
     "realtime": {
-      "url": "https://api.realtimefetch.com/mcp",
-      "headers": { "Authorization": "Bearer ${env:REALTIME_API_KEY}" }
+      "url": "https://api.realtimefetch.com/mcp"
     }
   }
 }
 ```
 
-#### VS Code (GitHub Copilot)
+Then open Cursor's MCP settings. **realtime** is listed as needing authentication: choose it, sign in
+on the Realtime Fetch page that opens and choose **Allow**.
+
+### VS Code (GitHub Copilot)
 
 `.mcp.json` in your workspace root:
 
@@ -109,28 +97,60 @@ export REALTIME_API_KEY="rt_live_..."
   "mcpServers": {
     "realtime": {
       "type": "http",
-      "url": "https://api.realtimefetch.com/mcp",
-      "headers": { "Authorization": "Bearer ${REALTIME_API_KEY}" }
+      "url": "https://api.realtimefetch.com/mcp"
     }
   }
 }
 ```
 
-#### Codex
+When the server starts, VS Code asks to sign in to it. Allow that, then sign in on the Realtime Fetch
+page and choose **Allow**.
+
+### Codex
 
 ```sh
-codex mcp add realtime \
-  --url https://api.realtimefetch.com/mcp \
-  --bearer-token-env-var REALTIME_API_KEY
+codex mcp add realtime --url https://api.realtimefetch.com/mcp
+codex mcp login realtime
 ```
 
-#### Gemini CLI
+The second command opens the Realtime Fetch page: sign in and choose **Allow**.
+
+### Gemini CLI
 
 ```sh
-gemini mcp add --transport http \
-  --header "Authorization: Bearer $REALTIME_API_KEY" \
-  realtime https://api.realtimefetch.com/mcp
+gemini mcp add --transport http realtime https://api.realtimefetch.com/mcp
 ```
+
+Then start Gemini CLI and run `/mcp auth realtime`. Sign in on the Realtime Fetch page that opens
+and choose **Allow**.
+
+### How signing in works
+
+Each tool signs in with OAuth: it gets its own token and never sees your API key. Rotating your key
+on the [account page](https://realtimefetch.com/account) disconnects every connected tool, and each
+one signs in again.
+
+### Use your API key instead
+
+Any tool can send your API key in place of the browser sign-in. The key starts with `rt_live_` and
+is shown once, on the account page you land on after signing up. If you did not keep it, choose
+**Rotate API key** on the [account page](https://realtimefetch.com/account) to get a new one.
+
+Set it in your shell profile (`~/.zshrc` or `~/.bashrc`) and restart the tool:
+
+```sh
+export REALTIME_API_KEY="rt_live_..."
+```
+
+Then add it to the tool's server entry:
+
+| Tool | What to add |
+| --- | --- |
+| Claude Code | `claude mcp add --transport http realtime https://api.realtimefetch.com/mcp --header "Authorization: Bearer $REALTIME_API_KEY"` |
+| Cursor | `"headers": { "Authorization": "Bearer ${env:REALTIME_API_KEY}" }` |
+| VS Code | `"headers": { "Authorization": "Bearer ${REALTIME_API_KEY}" }` |
+| Codex | `--bearer-token-env-var REALTIME_API_KEY` on `codex mcp add` |
+| Gemini CLI | `--header "Authorization: Bearer $REALTIME_API_KEY"` on `gemini mcp add` |
 
 ### Anything else
 
@@ -142,7 +162,7 @@ in the [install guides](https://realtimefetch.com/docs#install).
 ## Use the API
 
 Your own code authenticates with your API key (see
-[where to find it](#tools-that-use-your-api-key)), as a bearer token or in an `x-api-key` header.
+[where to find it](#use-your-api-key-instead)), as a bearer token or in an `x-api-key` header.
 
 ```sh
 curl https://api.realtimefetch.com/v1/scrape \
