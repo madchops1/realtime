@@ -1,4 +1,28 @@
-# Realtime Fetch for Claude
+<h3 align="center">
+  <img
+    src="https://raw.githubusercontent.com/madchops1/realtime/main/apps/plugin/.claude-plugin/icon.png"
+    height="120"
+    alt="Realtime Fetch"
+  >
+</h3>
+
+<div align="center">
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT">
+  </a>
+  <a href="https://realtimefetch.com">
+    <img src="https://img.shields.io/badge/Visit-realtimefetch.com-1f3cff" alt="Visit realtimefetch.com">
+  </a>
+  <a href="https://realtimefetch.com/docs">
+    <img src="https://img.shields.io/badge/Read-the%20docs-c8ff2e" alt="Read the docs">
+  </a>
+</div>
+
+---
+
+# **Realtime Fetch for Claude**
+
+**Paste a link. Claude reads the page.**
 
 Realtime Fetch reads a public web page at the moment you ask and gives Claude its main content as
 clean markdown. Pages that build their content with JavaScript are rendered in a real browser first.
@@ -30,4 +54,8 @@ browser: sign in and choose **Allow**. No API key is needed. Accounts are create
 [Docs](https://realtimefetch.com/docs) · [Privacy](https://realtimefetch.com/privacy) ·
 [Terms](https://realtimefetch.com/terms) · support@realtimefetch.com
 
-MIT licensed.
+---
+
+## License
+
+[MIT licensed](LICENSE), so the plugin can be bundled and redistributed freely.

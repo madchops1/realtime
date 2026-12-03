@@ -1,29 +1,69 @@
-<h1 align="center">Realtime Fetch</h1>
+<h3 align="center">
+  <a name="readme-top"></a>
+  <img
+    src="https://raw.githubusercontent.com/madchops1/realtime/main/apps/plugin/.claude-plugin/icon.png"
+    height="200"
+    alt="Realtime Fetch"
+  >
+</h3>
 
-<p align="center">
-  <strong>Paste a link. Your AI reads the page.</strong><br>
-  A plugin that gives Claude, ChatGPT, Cursor and other AI tools the live contents of any public web page, as clean markdown.
-</p>
+<div align="center">
+  <a href="https://github.com/madchops1/realtime/blob/main/LICENSE">
+    <img src="https://img.shields.io/github/license/madchops1/realtime" alt="License">
+  </a>
+  <a href="https://github.com/madchops1/realtime/stargazers">
+    <img src="https://img.shields.io/github/stars/madchops1/realtime" alt="GitHub stars">
+  </a>
+  <a href="https://github.com/madchops1/realtime/graphs/contributors">
+    <img src="https://img.shields.io/github/contributors/madchops1/realtime.svg" alt="GitHub Contributors">
+  </a>
+  <a href="https://realtimefetch.com">
+    <img src="https://img.shields.io/badge/Visit-realtimefetch.com-1f3cff" alt="Visit realtimefetch.com">
+  </a>
+</div>
 
-<p align="center">
-  <a href="https://realtimefetch.com">Website</a> ·
-  <a href="https://realtimefetch.com/docs">Docs</a> ·
-  <a href="https://realtimefetch.com/#pricing">Pricing</a> ·
-  <a href="SELF_HOST.md">Self-host</a>
-</p>
+<div>
+  <p align="center">
+    <a href="https://www.youtube.com/@RealtimeFetch">
+      <img src="https://img.shields.io/badge/Subscribe%20on%20YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Subscribe on YouTube" />
+    </a>
+    <a href="https://www.instagram.com/realtimefetch">
+      <img src="https://img.shields.io/badge/Follow%20on%20Instagram-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="Follow on Instagram" />
+    </a>
+    <a href="https://www.tiktok.com/@realtimefetch">
+      <img src="https://img.shields.io/badge/Follow%20on%20TikTok-000000?style=for-the-badge&logo=tiktok&logoColor=white" alt="Follow on TikTok" />
+    </a>
+  </p>
+</div>
 
 ---
 
-## What is Realtime Fetch?
+# **Realtime Fetch**
 
-AI tools answer questions about web pages from memory, from a stale index, or not at all. Realtime
-Fetch reads the page at the moment you ask and hands your AI the main content as markdown, with
-menus and other page chrome stripped. Pages that build their content with JavaScript are rendered in
-a real browser first.
+**Paste a link. Your AI reads the page.**
 
-- **A plugin for your AI tools.** One install per tool, one account for all of them.
-- **An HTTP API** for your own code: `POST /v1/scrape` with a URL, get JSON back.
-- **Hosted or self-hosted.** Use [realtimefetch.com](https://realtimefetch.com): 100 free scrapes with no card, then $0.01 per page. Or run the scraper yourself.
+Realtime Fetch gives Claude, ChatGPT, Cursor and other AI tools the live contents of any public web page. AI tools answer questions about web pages from memory, from a stale index, or not at all. Realtime Fetch reads the page at the moment you ask and hands your AI the main content as clean markdown, with menus and other page chrome stripped. Pages that build their content with JavaScript are rendered in a real browser first.
+
+You can use Realtime Fetch three ways. This repo holds the code for all three.
+
+- **[The plugin](#install-the-plugin).** One install per AI tool, one account for all of them. Sign in through your browser, with no API key to copy.
+- **[The API](#use-the-api).** For your own code: `POST /v1/scrape` with a URL, get JSON back.
+- **[Self-hosting](#self-hosting).** Run the scraper from `apps/api` on your own machine or infrastructure.
+
+Try it now in Claude Code. Your first 100 scrapes are free and need no card:
+
+```
+/plugin marketplace add madchops1/realtime
+/plugin install realtime@realtime
+```
+
+_If it saves you a copy and paste, a star helps others find it._
+
+<a href="https://github.com/madchops1/realtime">
+  <img src="https://img.shields.io/github/stars/madchops1/realtime.svg?style=social&label=Star&maxAge=2592000" alt="GitHub stars">
+</a>
+
+---
 
 ## Install the plugin
 
@@ -159,6 +199,8 @@ by signing in with OAuth (the client needs only the URL and opens the sign-in pa
 your API key in an `Authorization: Bearer` or `x-api-key` header. Windsurf and the rest are covered
 in the [install guides](https://realtimefetch.com/docs#install).
 
+---
+
 ## Use the API
 
 Your own code authenticates with your API key (see
@@ -190,16 +232,25 @@ Request options, response fields and error codes are in the
 [API reference](https://realtimefetch.com/docs#scrape). Runnable versions in curl, Node and Python
 are in [`examples/`](examples).
 
-## Hosted or self-hosted
+---
+
+## What runs where
 
 | | Hosted | Self-hosted |
 | --- | --- | --- |
 | Setup | Sign up with Google or GitHub | Run `apps/api` yourself |
-| Price | $0.01 per page returned; errors and cached repeats are free | Your own compute |
+| Price | 100 free scrapes, then $0.01 per page returned; errors and cached repeats are free | Your own compute |
 | Browsers | Managed | You run headless Chromium |
-| Accounts, limits, billing | Included | Not included |
+| Plugin and MCP server | ✅ | ✅ |
+| Accounts, limits, billing | ✅ | |
 
-To run it yourself, see [SELF_HOST.md](SELF_HOST.md). The short version:
+---
+
+## Self-hosting
+
+The scraping API and MCP server in [`apps/api`](apps/api) run as a plain Node server with headless
+Chromium beside it. If you'd rather not run anything yourself,
+[realtimefetch.com](https://realtimefetch.com) gives you the same scraper with no setup.
 
 ```sh
 cd apps/api
@@ -207,6 +258,11 @@ npm install
 npx playwright-core install chromium-headless-shell
 npm run dev          # http://127.0.0.1:3040
 ```
+
+[SELF_HOST.md](SELF_HOST.md) covers configuration, pointing the plugin at your own server and
+running it in production.
+
+---
 
 ## Repository layout
 
@@ -220,10 +276,20 @@ npm run dev          # http://127.0.0.1:3040
 | [`infra`](infra) | AWS CDK stack for the hosted service. See [infra/README.md](infra/README.md). |
 | `.claude-plugin` | Marketplace manifest, so the plugin installs with `/plugin marketplace add madchops1/realtime`. |
 
+---
+
 ## Contributing
 
 Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers how to run each
 part and what a pull request should include.
+
+### Contributors
+
+<a href="https://github.com/madchops1/realtime/graphs/contributors">
+  <img alt="contributors" src="https://contrib.rocks/image?repo=madchops1/realtime"/>
+</a>
+
+---
 
 ## License
 
@@ -232,3 +298,15 @@ modified version as a network service, the AGPL asks you to offer its source to 
 
 The Claude Code plugin in [`apps/plugin`](apps/plugin) is [MIT licensed](apps/plugin/LICENSE), so it
 can be bundled and redistributed freely.
+
+---
+
+**It is the sole responsibility of end users to respect websites' policies when scraping.** Users are
+advised to adhere to applicable privacy policies and terms of use, and to the Realtime Fetch
+[acceptable use policy](https://realtimefetch.com/acceptable-use) on the hosted service.
+
+<p align="right" style="font-size: 14px; color: #555; margin-top: 20px;">
+  <a href="#readme-top" style="text-decoration: none; color: #007bff; font-weight: bold;">
+    ↑ Back to Top ↑
+  </a>
+</p>
