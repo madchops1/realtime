@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// Builds apps/plugin-directory, the copy of the plugin submitted to Anthropic's plugin directory.
+// The directory refuses command hooks, script files and MCP URLs read from the environment unless
+// the publisher is a Verified organization, so this copy carries the skills, commands and a fixed
+// MCP URL, and leaves out the prompt hook. Edit apps/plugin, then run: node scripts/build-directory-plugin.mjs
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const src = join(root, 'apps/plugin');
+const out = join(root, 'apps/plugin-directory');
+const API = 'https://api.realtimefetch.com';
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(join(out, '.claude-plugin'), { recursive: true });
+const keep = (path) => !path.endsWith('.DS_Store');
+for (const dir of ['skills', 'commands']) cpSync(join(src, dir), join(out, dir), { recursive: true, filter: keep });
+cpSync(join(src, 'LICENSE'), join(out, 'LICENSE'));
+cpSync(join(src, '.claude-plugin/icon.png'), join(out, '.claude-plugin/icon.png'));
+
+const manifest = JSON.parse(readFileSync(join(src, '.claude-plugin/plugin.json'), 'utf8'));
+writeFileSync(join(out, '.claude-plugin/plugin.json'), JSON.stringify(manifest, null, 2) + '\n');
+
+writeFileSync(
+  join(out, '.mcp.json'),
+  JSON.stringify(
+    {
+      mcpServers: {
+        realtime: {
+          type: 'http',
+          url: `${API}/mcp`,
+          oauth: { authServerMetadataUrl: `${API}/.well-known/oauth-authorization-server` },
+        },
+      },
+    },
+    null,
+    2,
+  ) + '\n',
+);
+
+writeFileSync(
+  join(out, 'README.md'),
+  `# Realtime Fetch for Claude
+
+Realtime Fetch reads a public web page at the moment you ask and gives Claude its main content as
+clean markdown. Pages that build their content with JavaScript are rendered in a real browser first.
+
+This folder is the copy of the plugin listed in Anthropic's plugin directory. It is generated from
+[\`apps/plugin\`](../plugin) by \`scripts/build-directory-plugin.mjs\`; do not edit it by hand.
+
+## Install
+
+\`\`\`
+/plugin install realtime --marketplace madchops1/realtime
+\`\`\`
+
+## What you get
+
+- A \`scrape\` tool that reads any public URL right now.
+- The \`realtime\` skill, which has Claude read links you paste with that tool.
+- The \`read-docs\` skill, which answers questions from a library's live documentation.
+- \`/realtime:setup\` to check the connection and \`/realtime:scrape <url>\` to read one page.
+
+## Sign in
+
+After installing, run \`/mcp\`, choose **realtime** and sign in. A Realtime Fetch page opens in your
+browser: sign in and choose **Allow**. No API key is needed. Accounts are created at
+[realtimefetch.com](https://realtimefetch.com).
+
+## Links
+
+[Docs](https://realtimefetch.com/docs) · [Privacy](https://realtimefetch.com/privacy) ·
+[Terms](https://realtimefetch.com/terms) · support@realtimefetch.com
+
+MIT licensed.
+`,
+);
+console.log(`Built ${out} (version ${manifest.version})`);

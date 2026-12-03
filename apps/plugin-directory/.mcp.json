@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "realtime": {
+      "type": "http",
+      "url": "https://api.realtimefetch.com/mcp",
+      "oauth": {
+        "authServerMetadataUrl": "https://api.realtimefetch.com/.well-known/oauth-authorization-server"
+      }
+    }
+  }
+}

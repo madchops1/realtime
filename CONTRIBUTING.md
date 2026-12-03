@@ -42,6 +42,13 @@ claude --plugin-dir apps/plugin
 Paste a URL into a prompt; the hook fetches it through your local server. Against the hosted API
 without `REALTIME_API_KEY`, the hook asks Claude to read the link with the `scrape` tool instead.
 
+After changing anything in `apps/plugin`, rebuild the copy that is listed in Anthropic's plugin
+directory and commit it with your change:
+
+```sh
+node scripts/build-directory-plugin.mjs
+```
+
 ## Preview the site
 
 The site is static. Serve the folder with anything that maps `/docs` to `docs.html`:
