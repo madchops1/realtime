@@ -1,0 +1,7 @@
+intro|Ask your AI about right now.
+s1|Ask Claude for the best flight. Realtime Fetch reads the fare pages live, and Claude picks the nonstop.
+s2|In ChatGPT, find a hotel under budget, using tonight's actual rates.
+s3|In Gemini, find a campsite that is still open this weekend.
+s4|In Claude Code, find a bike that was listed two hours ago.
+app|Or build it into your own agent or app. One API call per page, at one cent each.
+outro|Realtime Fetch. The live web, delivered as data.

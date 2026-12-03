@@ -1,0 +1,15 @@
+{
+  "name": "video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes hyperframes@0.10.10 preview",
+    "check": "npx --yes hyperframes@0.10.10 check",
+    "render": "npx --yes hyperframes@0.10.10 render -o renders/demo-master.mp4",
+    "publish": "npx --yes hyperframes@0.10.10 publish",
+    "site": "npm run render && ffmpeg -y -i renders/demo-master.mp4 -c:a copy -c:v libx264 -preset slow -crf 24 -pix_fmt yuv420p -movflags +faststart ../site/media/demo.mp4 && ffmpeg -y -ss 9.5 -i renders/demo-master.mp4 -frames:v 1 -q:v 3 ../site/media/demo-poster.jpg"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

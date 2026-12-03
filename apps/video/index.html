@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      /* Brand tokens and fonts are the brochure site's (apps/site/styles.css); the fonts are copied into assets/fonts because a composition cannot load files above its own folder. */
+      @font-face { font-family: "Geist"; src: url("assets/fonts/geist.woff2") format("woff2"); font-weight: 100 900; }
+      @font-face { font-family: "Geist Mono"; src: url("assets/fonts/geist-mono.woff2") format("woff2"); font-weight: 100 900; }
+      @font-face { font-family: "Departure Mono"; src: url("assets/fonts/departure-mono.woff2") format("woff2"); font-weight: 400; }
+      :root {
+        --ink: #0b0d12;
+        --ink-2: #3a3f4b;
+        --ink-3: #737886;
+        --paper: #f4f3ee;
+        --panel: #fbfaf7;
+        --line: rgba(11, 13, 18, 0.12);
+        --signal: #1b3bff;
+        --signal-deep: #1029c9;
+        --live: #c8ff2e;
+        --night: #0b0d12;
+        --night-line: rgba(255, 255, 255, 0.12);
+        --dim: #8f95a6;
+        --sans: "Geist", sans-serif;
+        --mono: "Geist Mono", monospace;
+        --pixel: "Departure Mono", monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--signal); }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--signal); color: #fff; font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+      .clip { position: absolute; inset: 0; }
+      .label { font: 500 22px/1 var(--mono); letter-spacing: 0.09em; text-transform: uppercase; }
+      .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--live); }
+
+      /* The site's frame: two vertical rails and a faint grid. */
+      .rails { position: absolute; inset: 0; background:
+        linear-gradient(90deg, transparent 63px, rgba(255,255,255,0.14) 63px, rgba(255,255,255,0.14) 64px, transparent 64px),
+        linear-gradient(90deg, transparent 1856px, rgba(255,255,255,0.14) 1856px, rgba(255,255,255,0.14) 1857px, transparent 1857px); }
+
+      /* ---------- Intro / outro ---------- */
+      .title-card { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+      .pill { display: inline-flex; align-items: center; gap: 16px; border: 1px solid rgba(255,255,255,0.32); border-radius: 999px; padding: 16px 26px; background: rgba(16, 41, 201, 0.55); margin-bottom: 52px; }
+      .title-card h1 { font-weight: 500; font-size: 148px; line-height: 1.02; letter-spacing: -0.045em; }
+      .title-card h1 em { font-style: normal; color: var(--live); }
+      .title-card .sub { margin-top: 44px; font-size: 40px; line-height: 1.4; color: rgba(255,255,255,0.88); }
+      #outro { background: var(--night); }
+      #outro h1 { font-size: 112px; }
+      .brand { display: flex; align-items: center; gap: 18px; font-weight: 500; font-size: 36px; letter-spacing: -0.02em; }
+      .brand svg { width: 52px; height: 52px; flex: none; }
+      .brand b { font-weight: 500; opacity: 0.6; }
+      #outro .brand { margin-bottom: 44px; }
+      .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; max-width: 880px; margin-top: 52px; }
+      .ways span { border: 1px solid rgba(255,255,255,0.28); border-radius: 10px; padding: 16px 22px; background: rgba(255,255,255,0.05); }
+      .closing { margin-top: 48px; display: flex; align-items: baseline; gap: 26px; font: 400 30px/1 var(--mono); color: #b9bfce; }
+      .closing b { font: 400 76px/1 var(--pixel); color: var(--live); }
+      .closing i { font-style: normal; color: #fff; }
+
+      /* ---------- Persistent sidebar ---------- */
+      #chrome .side { position: absolute; left: 104px; top: 72px; bottom: 72px; width: 360px; display: flex; flex-direction: column; }
+      .side .label { color: rgba(255,255,255,0.88); margin: 64px 0 22px; }
+      .side ol { list-style: none; }
+      .side li { position: relative; display: flex; align-items: center; gap: 22px; height: 88px; padding: 0 22px; border-top: 1px solid rgba(255,255,255,0.18); font-size: 34px; letter-spacing: -0.02em; color: rgba(255,255,255,0.62); }
+      .side li:last-child { border-bottom: 1px solid rgba(255,255,255,0.18); }
+      .side li .n { font: 400 26px/1 var(--pixel); width: 44px; }
+      .side li span { position: relative; }
+      .side li .on { position: absolute; inset: 0; background: #fff; }
+      .side li .on::after { content: ""; position: absolute; right: 22px; top: 37px; width: 14px; height: 14px; border-radius: 50%; background: var(--signal); }
+      .side li .check { margin-left: auto; font: 500 26px/1 var(--mono); color: var(--live); }
+      .side .price { margin-top: auto; }
+      .side .price b { display: block; font: 400 84px/1 var(--pixel); color: var(--live); letter-spacing: -0.03em; }
+      .side .price span { display: block; margin-top: 16px; }
+
+      /* ---------- Scene frame ---------- */
+      .scene .head { position: absolute; left: 520px; right: 104px; top: 72px; height: 52px; display: flex; align-items: center; justify-content: space-between; }
+      .scene .head .mode { display: inline-flex; align-items: center; gap: 14px; }
+      .scene .head .note { color: rgba(255,255,255,0.82); }
+      .window { position: absolute; left: 520px; right: 104px; top: 152px; bottom: 72px; background: var(--night); border-radius: 22px; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 50px 90px -40px rgba(4, 10, 60, 0.9), 0 0 0 8px rgba(255,255,255,0.07); overflow: hidden; display: flex; flex-direction: column; font-family: var(--mono); color: #e9ebf2; }
+      .bar { flex: none; height: 60px; padding: 0 28px; display: flex; align-items: center; gap: 18px; border-bottom: 1px solid var(--night-line); color: var(--dim); }
+      .bar .badge { color: var(--night); background: var(--live); padding: 7px 10px; border-radius: 6px; font-weight: 600; }
+      .bar .right { margin-left: auto; }
+
+      /* Prompt line */
+      .ask { flex: none; height: 108px; padding: 0 28px; display: flex; align-items: center; border-bottom: 1px solid var(--night-line); font-size: 34px; white-space: nowrap; }
+      .ask .k { color: var(--live); margin-right: 20px; }
+      .ask .typed { display: inline-block; overflow: hidden; white-space: pre; color: #fff; }
+      .ask .caret { display: inline-block; width: 16px; height: 42px; margin-left: 4px; background: var(--live); }
+
+      /* Pages read */
+      .reads { flex: none; padding: 22px 28px 18px; border-bottom: 1px solid var(--night-line); }
+      .reads .top { display: flex; justify-content: space-between; color: var(--dim); margin-bottom: 14px; }
+      .reads .top .cost { color: var(--live); }
+      .read { display: flex; align-items: center; gap: 18px; height: 58px; font-size: 27px; }
+      .read .tool { color: var(--live); }
+      .read .url { color: #d5d9e4; }
+      .read .status { margin-left: auto; display: grid; justify-items: end; }
+      .read .status span { grid-area: 1 / 1; white-space: nowrap; }
+      .read .wait { color: var(--dim); }
+      .read .done { color: #fff; }
+      .read .done b { color: var(--live); font-weight: 500; }
+
+      /* Answer */
+      .answer { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 0; min-height: 0; }
+      .best { padding: 30px 32px; border-right: 1px solid var(--night-line); display: flex; flex-direction: column; font-family: var(--sans); }
+      .best .tag { display: inline-flex; align-self: flex-start; align-items: center; gap: 12px; color: var(--night); background: var(--live); padding: 9px 13px; border-radius: 6px; font-weight: 600; }
+      .best h2 { margin-top: 26px; font-weight: 500; font-size: 52px; line-height: 1.08; letter-spacing: -0.03em; color: #fff; }
+      .best .sub { margin-top: 16px; font: 400 25px/1.45 var(--mono); color: #b9bfce; }
+      .best .price { margin-top: auto; display: flex; align-items: baseline; gap: 18px; font: 400 104px/1 var(--pixel); letter-spacing: -0.03em; color: var(--live); }
+      .best .price small { font: 400 26px/1 var(--mono); letter-spacing: 0; color: var(--dim); }
+      .alts { display: flex; flex-direction: column; padding: 30px 32px; }
+      .alts .label { color: var(--dim); margin-bottom: 10px; }
+      .alt { display: flex; align-items: center; gap: 20px; padding: 20px 0; border-bottom: 1px dashed rgba(255,255,255,0.18); font-family: var(--sans); }
+      .alt div { min-width: 0; }
+      .alt strong { display: block; font-weight: 500; font-size: 30px; letter-spacing: -0.02em; color: #fff; white-space: nowrap; }
+      .alt em { display: block; margin-top: 8px; font: 400 23px/1.3 var(--mono); color: var(--dim); white-space: nowrap; }
+      .alt .p { margin-left: auto; font: 400 40px/1 var(--pixel); color: #fff; }
+      .why { margin-top: auto; font: 400 24px/1.45 var(--mono); color: #a9b8ff; }
+      .why b { color: #fff; font-weight: 500; }
+
+      /* ---------- Build-it-yourself scene ---------- */
+      #app .window { flex-direction: row; }
+      .code-side { flex: 1.12; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--night-line); }
+      .code-side pre { padding: 26px 28px; font: 400 23px/1.62 var(--mono); color: #e9ebf2; }
+      .code-side pre div { white-space: pre; }
+      .tk-k { color: var(--live); } .tk-s { color: #a9b8ff; } .tk-c { color: #7c8294; }
+      .wire { margin: auto 28px 28px; padding: 18px 20px; border: 1px dashed rgba(255,255,255,0.28); border-radius: 12px; font-size: 24px; color: #d5d9e4; display: flex; justify-content: space-between; }
+      .wire b { color: var(--live); font-weight: 500; }
+      .app-side { flex: 1; min-width: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); display: flex; flex-direction: column; }
+      .app-top { height: 60px; flex: none; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+      .app-body { padding: 30px 28px 28px; flex: 1; display: flex; flex-direction: column; }
+      .app-body h2 { font-weight: 500; font-size: 46px; letter-spacing: -0.035em; line-height: 1.05; }
+      .app-body h2 span { color: var(--signal); }
+      .app-body .q { margin-top: 12px; font: 400 23px/1.4 var(--mono); color: var(--ink-2); }
+      .cards { margin-top: 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden; }
+      .card { display: flex; align-items: center; gap: 18px; height: 104px; padding: 0 22px; border-bottom: 1px solid var(--line); }
+      .card:last-child { border-bottom: 0; }
+      .card .kind { width: 118px; flex: none; color: var(--signal); font-size: 19px; }
+      .card strong { display: block; font-weight: 500; font-size: 28px; letter-spacing: -0.02em; white-space: nowrap; }
+      .card em { display: block; margin-top: 6px; font: 400 20px/1.3 var(--mono); color: var(--ink-3); white-space: nowrap; }
+      .card .p { margin-left: auto; font: 400 36px/1 var(--pixel); }
+      .app-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font: 400 23px/1 var(--mono); color: var(--ink-3); }
+      .app-foot .livechip { display: inline-flex; align-items: center; gap: 12px; color: var(--ink); }
+      .app-foot .livechip i { width: 13px; height: 13px; border-radius: 50%; background: #0f7a3d; }
+      .app-foot b { color: var(--signal); font-weight: 500; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="43.6" data-width="1920" data-height="1080">
+      <div class="rails"></div>
+
+      <!-- Sound: a quiet music bed under one narration line per scene (text in narration.txt). -->
+      <audio id="music" src="assets/audio/music.mp3" data-start="0" data-duration="43.6" data-track-index="5" data-volume="0.14"></audio>
+      <audio id="vo-intro" src="assets/audio/vo-intro.wav" data-start="0.5" data-duration="1.67" data-track-index="6" data-volume="1.6"></audio>
+      <audio id="vo-s1" src="assets/audio/vo-s1.wav" data-start="3.5" data-duration="6.4" data-track-index="6" data-volume="1.6"></audio>
+      <audio id="vo-s2" src="assets/audio/vo-s2.wav" data-start="10.5" data-duration="5.02" data-track-index="6" data-volume="1.6"></audio>
+      <audio id="vo-s3" src="assets/audio/vo-s3.wav" data-start="17.5" data-duration="3.57" data-track-index="6" data-volume="1.6"></audio>
+      <audio id="vo-s4" src="assets/audio/vo-s4.wav" data-start="24.5" data-duration="3.44" data-track-index="6" data-volume="1.6"></audio>
+      <audio id="vo-app" src="assets/audio/vo-app.wav" data-start="31.6" data-duration="5.34" data-track-index="6" data-volume="1.6"></audio>
+      <audio id="vo-outro" src="assets/audio/vo-outro.wav" data-start="39.6" data-duration="3.14" data-track-index="6" data-volume="1.6"></audio>
+
+      <!-- 0.0 – 3.4  Intro -->
+      <section id="intro" class="clip title-card" data-start="0" data-duration="3.4" data-track-index="0">
+        <p class="pill label"><span class="dot"></span>Any public URL → clean markdown</p>
+        <h1>Ask your AI about<br /><em>right now.</em></h1>
+        <p class="sub">Realtime Fetch lets Claude, ChatGPT, Cursor and the rest read the live page.</p>
+      </section>
+
+      <!-- 3.0 – 39.5  Sidebar that stays while the examples change -->
+      <div id="chrome" class="clip" data-start="3" data-duration="36.5" data-track-index="1">
+        <aside class="side">
+          <div class="brand">
+            <svg viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#fff" /><path fill="#1b3bff" d="M7 8h3v3H7zM10 11h3v3h-3zM13 14h3v3h-3zM10 17h3v3h-3zM7 20h3v3H7zM17 20h7v3h-7z" /></svg>
+            <span>Realtime<b>Fetch</b></span>
+          </div>
+          <p class="label">Ask for anything live</p>
+          <ol id="menu">
+            <li><i class="on"></i><span class="n">01</span><span>Flights</span><span class="check">✓</span></li>
+            <li><i class="on"></i><span class="n">02</span><span>Hotels</span><span class="check">✓</span></li>
+            <li><i class="on"></i><span class="n">03</span><span>Campsites</span><span class="check">✓</span></li>
+            <li><i class="on"></i><span class="n">04</span><span>Marketplace</span><span class="check">✓</span></li>
+            <li><i class="on"></i><span class="n">05</span><span>Your own app</span><span class="check">✓</span></li>
+          </ol>
+          <p class="price"><b>$0.01</b><span class="label">per page read</span></p>
+        </aside>
+      </div>
+
+      <!-- Four prompt examples. Their contents are filled in from EXAMPLES below. -->
+      <section id="s1" class="clip scene prompt-scene" data-start="3.2" data-duration="7" data-track-index="2"></section>
+      <section id="s2" class="clip scene prompt-scene" data-start="10.2" data-duration="7" data-track-index="2"></section>
+      <section id="s3" class="clip scene prompt-scene" data-start="17.2" data-duration="7" data-track-index="2"></section>
+      <section id="s4" class="clip scene prompt-scene" data-start="24.2" data-duration="7" data-track-index="2"></section>
+
+      <!-- 31.2 – 39.5  The same thing from code -->
+      <section id="app" class="clip scene" data-start="31.2" data-duration="8.3" data-track-index="2">
+        <div class="head">
+          <p class="mode label"><span class="dot"></span>HTTP API · in your agent or app</p>
+          <p class="note label">Example · results illustrative</p>
+        </div>
+        <div class="window">
+          <div class="code-side">
+            <div class="bar label"><span class="badge">POST</span><span>/v1/scrape</span><span class="right">scout.js</span></div>
+            <pre id="code"><div><span class="tk-c">// One tool gives your agent the live web.</span></div><div><span class="tk-k">async function</span> readPage(url) {</div><div>  <span class="tk-k">const</span> res = <span class="tk-k">await</span> fetch(</div><div>    <span class="tk-s">"https://api.realtimefetch.com/v1/scrape"</span>,</div><div>    {</div><div>      method: <span class="tk-s">"POST"</span>,</div><div>      headers: {</div><div>        authorization: <span class="tk-s">`Bearer ${KEY}`</span>,</div><div>        <span class="tk-s">"content-type"</span>: <span class="tk-s">"application/json"</span>,</div><div>      },</div><div>      body: JSON.stringify({ url }),</div><div>    },</div><div>  );</div><div>  <span class="tk-k">const</span> { data } = <span class="tk-k">await</span> res.json();</div><div>  <span class="tk-k">return</span> data.markdown;</div><div>}</div></pre>
+            <p class="wire" id="wire"><span>4 pages read</span><span><b>200</b> · markdown · <b>$0.04</b></span></p>
+          </div>
+          <div class="app-side">
+            <div class="app-top label"><span>Weekend Scout</span><span>your app</span></div>
+            <div class="app-body">
+              <h2>Your watchlist,<br /><span>priced live.</span></h2>
+              <p class="q">built on readPage() · refreshed daily</p>
+              <div class="cards" id="cards">
+                <div class="card"><span class="kind label">Flight</span><div><strong>ORD → LIS, nonstop</strong><em>Tue May 12 · 7h 50m</em></div><span class="p">$684</span></div>
+                <div class="card"><span class="kind label">Hotel</span><div><strong>Casa do Chiado</strong><em>9.1 · free cancellation</em></div><span class="p">$168</span></div>
+                <div class="card"><span class="kind label">Camp</span><div><strong>Pine Hollow Camp</strong><em>2 sites left Saturday</em></div><span class="p">$38</span></div>
+                <div class="card"><span class="kind label">Bike</span><div><strong>Gravel bike, 56 cm</strong><em>listed 2 hours ago</em></div><span class="p">$780</span></div>
+              </div>
+              <p class="app-foot" id="app-foot"><span class="livechip"><i></i>updated just now</span><span>4 scrapes · <b>$0.04</b></span></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 39.2 – 43.6  Outro -->
+      <section id="outro" class="clip title-card" data-start="39.2" data-duration="4.4" data-track-index="3">
+        <div class="brand">
+          <svg viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#fff" /><path fill="#1b3bff" d="M7 8h3v3H7zM10 11h3v3h-3zM13 14h3v3h-3zM10 17h3v3h-3zM7 20h3v3H7zM17 20h7v3h-7z" /></svg>
+          <span>Realtime<b>Fetch</b></span>
+        </div>
+        <h1>The live web,<br />delivered <em>as data.</em></h1>
+        <p class="ways label"><span>Claude Code</span><span>Claude</span><span>ChatGPT</span><span>Cursor</span><span>VS Code</span><span>Codex</span><span>Gemini CLI</span><span>HTTP API</span></p>
+        <p class="closing"><b>$0.01</b><span>per page read ·</span><i>realtimefetch.com</i></p>
+      </section>
+    </div>
+
+    <script>
+      /* Every listing, price and timing below is made up for the example. Edit freely. */
+      const EXAMPLES = [
+        {
+          id: "s1",
+          tool: "Claude",
+          prompt: "Find me the best flight from Chicago to Lisbon, May 12–19",
+          reads: [
+            ["google.com/travel/flights?q=ORD-LIS", "browser", "1,840 ms"],
+            ["kayak.com/flights/ORD-LIS/2027-05-12", "unblocker", "2,310 ms"],
+            ["skyscanner.com/transport/flights/chi/lis", "browser", "1,620 ms"],
+          ],
+          best: { title: "ORD → LIS, nonstop", sub: "Tue May 12 · 6:05 PM → 7:55 AM<br>7h 50m · return Tue May 19", price: "$684", unit: "round trip" },
+          alts: [
+            ["1 stop via Newark", "11h 20m · same dates", "$612"],
+            ["1 stop via Madrid", "12h 05m · same dates", "$598"],
+          ],
+          why: "<b>Why this one:</b> the only nonstop,<br>and $72 more saves four hours.",
+        },
+        {
+          id: "s2",
+          tool: "ChatGPT",
+          prompt: "Find me the best hotel in Lisbon under $200 a night",
+          reads: [
+            ["booking.com/searchresults?ss=Lisbon", "unblocker", "2,640 ms"],
+            ["google.com/travel/hotels/Lisbon", "browser", "1,710 ms"],
+            ["hotels.com/search?destination=Lisbon", "browser", "1,950 ms"],
+          ],
+          best: { title: "Casa do Chiado", sub: "Chiado · rated 9.1 from 1,204 reviews<br>free cancellation until May 10", price: "$168", unit: "per night" },
+          alts: [
+            ["Alfama Terrace Rooms", "rated 8.8 · no breakfast", "$142"],
+            ["Baixa Riverside Hotel", "rated 8.6 · river view", "$189"],
+          ],
+          why: "<b>Why this one:</b> the highest rating<br>under budget, and still refundable.",
+        },
+        {
+          id: "s3",
+          tool: "Gemini CLI",
+          prompt: "Find me a campsite near Yosemite for this weekend",
+          reads: [
+            ["recreation.gov/search?q=yosemite", "browser", "2,080 ms"],
+            ["nps.gov/yose/planyourvisit/camping.htm", "http", "640 ms"],
+            ["hipcamp.com/en-US/d/california/yosemite", "browser", "1,890 ms"],
+          ],
+          best: { title: "Pine Hollow Camp", sub: "25 min to the park gate · tent sites<br>2 sites left for Saturday night", price: "$38", unit: "per night" },
+          alts: [
+            ["Merced River Flat", "40 min out · walk-in only", "$29"],
+            ["Big Oak Ridge", "RV hookups · no tents", "$55"],
+          ],
+          why: "<b>Why this one:</b> closest to the gate<br>with tent sites still open Saturday.",
+        },
+        {
+          id: "s4",
+          tool: "Claude Code",
+          prompt: "Find me a gravel bike on Facebook Marketplace under $900",
+          reads: [
+            ["facebook.com/marketplace/chicago/search", "unblocker", "2,870 ms"],
+            ["facebook.com/marketplace/item/4471…", "unblocker", "2,240 ms"],
+            ["facebook.com/marketplace/item/9038…", "unblocker", "2,410 ms"],
+          ],
+          best: { title: "Gravel bike, 56 cm", sub: "2021 aluminium frame · 1×11 drivetrain<br>listed 2 hours ago · 3.1 miles away", price: "$780", unit: "asking" },
+          alts: [
+            ["Steel all-road, 54 cm", "listed yesterday · 7 miles", "$650"],
+            ["Carbon gravel, 58 cm", "needs tires · 12 miles", "$895"],
+          ],
+          why: "<b>Why this one:</b> your size, the newest<br>listing, and $120 under budget.",
+        },
+      ];
+
+      function buildScene(example, index) {
+        const reads = example.reads.map((r) =>
+          `<div class="read"><span class="tool">scrape</span><span class="url">${r[0]}</span>` +
+          `<span class="status"><span class="wait">reading…</span><span class="done"><b>200</b> · ${r[1]} · ${r[2]}</span></span></div>`).join("");
+        const alts = example.alts.map((a) =>
+          `<div class="alt"><div><strong>${a[0]}</strong><em>${a[1]}</em></div><span class="p">${a[2]}</span></div>`).join("");
+        document.getElementById(example.id).innerHTML =
+          `<div class="head"><p class="mode label"><span class="dot"></span>${example.tool} · with Realtime Fetch</p>` +
+          `<p class="note label">Example · results illustrative</p></div>` +
+          `<div class="window">` +
+          `<div class="bar label"><span class="badge">${example.tool}</span><span>prompt 0${index + 1} / 05</span><span class="right">fetched just now</span></div>` +
+          `<div class="ask"><span class="k">&gt;</span><span class="typed">${example.prompt}</span><span class="caret"></span></div>` +
+          `<div class="reads"><p class="top label"><span>Pages read live</span><span class="cost">3 pages · $0.03</span></p>${reads}</div>` +
+          `<div class="answer"><div class="best"><span class="tag label">Best match</span><h2>${example.best.title}</h2>` +
+          `<p class="sub">${example.best.sub}</p><p class="price">${example.best.price}<small>${example.best.unit}</small></p></div>` +
+          `<div class="alts"><p class="label">Also found</p>${alts}<p class="why">${example.why}</p></div></div>` +
+          `</div>`;
+      }
+      EXAMPLES.forEach(buildScene);
+
+      const tl = gsap.timeline({ paused: true });
+      const SCENE = 7;
+      const menu = document.querySelectorAll("#menu li");
+      gsap.set("#menu .on, #menu .check", { opacity: 0 });
+
+      /** Lights one sidebar row for a scene, then leaves a tick behind. */
+      function menuStep(i, start, length) {
+        const li = menu[i];
+        const dim = "rgba(255,255,255,0.62)";
+        tl.to(li.querySelector(".on"), { opacity: 1, duration: 0.25 }, start + 0.05);
+        tl.fromTo(li, { color: dim }, { color: "#0b0d12", duration: 0.25 }, start + 0.05);
+        tl.fromTo(li.querySelector(".n"), { color: dim }, { color: "#1b3bff", duration: 0.25 }, start + 0.05);
+        if (i < menu.length - 1) {
+          tl.to(li.querySelector(".on"), { opacity: 0, duration: 0.25 }, start + length - 0.25);
+          tl.to([li, li.querySelector(".n")], { color: dim, duration: 0.25 }, start + length - 0.25);
+          tl.to(li.querySelector(".check"), { opacity: 1, duration: 0.2 }, start + length - 0.1);
+        }
+      }
+
+      // Intro
+      tl.fromTo("#intro .pill", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.1);
+      tl.fromTo("#intro h1", { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 0.25);
+      tl.fromTo("#intro .sub", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.7);
+      tl.to("#intro", { opacity: 0, duration: 0.35, ease: "power2.in" }, 3.0);
+
+      // Sidebar
+      tl.fromTo("#chrome", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 3.15);
+      tl.to("#chrome", { opacity: 0, duration: 0.3 }, 39.15);
+
+      // Prompt examples
+      EXAMPLES.forEach((example, i) => {
+        const t = 3.2 + i * SCENE;
+        const root = document.getElementById(example.id);
+        const q = (sel) => root.querySelector(sel);
+        const typed = q(".typed");
+        const chars = example.prompt.length;
+        menuStep(i, t, SCENE);
+        tl.fromTo(root, { opacity: 0 }, { opacity: 1, duration: 0.3 }, t);
+        if (i === 0) tl.fromTo(root, { y: 30 }, { y: 0, duration: 0.5, ease: "power3.out" }, t);
+        // A monospace line revealed one character per step reads as typing, and seeks cleanly.
+        tl.fromTo(typed, { width: "0ch" }, { width: chars + "ch", duration: 1.25, ease: "steps(" + chars + ")" }, t + 0.3);
+        tl.to(q(".caret"), { opacity: 0, duration: 0.01 }, t + 1.75);
+        tl.fromTo(q(".reads .top"), { opacity: 0 }, { opacity: 1, duration: 0.25 }, t + 1.7);
+        tl.fromTo(q(".cost"), { opacity: 0 }, { opacity: 1, duration: 0.25 }, t + 2.9);
+        root.querySelectorAll(".read").forEach((row, r) => {
+          tl.fromTo(row, { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.3, ease: "power2.out" }, t + 1.8 + r * 0.2);
+          tl.to(row.querySelector(".wait"), { opacity: 0, duration: 0.01 }, t + 2.3 + r * 0.22);
+          tl.fromTo(row.querySelector(".done"), { opacity: 0 }, { opacity: 1, duration: 0.2 }, t + 2.3 + r * 0.22);
+        });
+        tl.fromTo(q(".best"), { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, t + 3.1);
+        tl.fromTo(q(".best .price"), { scale: 0.86, transformOrigin: "0% 100%" }, { scale: 1, duration: 0.5, ease: "back.out(2)" }, t + 3.2);
+        tl.fromTo(q(".alts .label"), { opacity: 0 }, { opacity: 1, duration: 0.3 }, t + 3.35);
+        tl.fromTo(root.querySelectorAll(".alt"), { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.16, ease: "power2.out" }, t + 3.4);
+        tl.fromTo(q(".why"), { opacity: 0 }, { opacity: 1, duration: 0.4 }, t + 3.8);
+        tl.to(root, { opacity: 0, duration: 0.3 }, t + SCENE - 0.3);
+      });
+
+      // Build it yourself
+      const a = 31.2;
+      menuStep(4, a, 8.3);
+      tl.fromTo("#app", { opacity: 0 }, { opacity: 1, duration: 0.3 }, a);
+      tl.fromTo("#code div", { opacity: 0, x: -12 }, { opacity: 1, x: 0, duration: 0.22, stagger: 0.085, ease: "power2.out" }, a + 0.3);
+      tl.fromTo(".app-body h2, .app-body .q", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.12, ease: "power3.out" }, a + 0.5);
+      tl.fromTo("#cards", { opacity: 0 }, { opacity: 1, duration: 0.3 }, a + 2.1);
+      tl.fromTo("#cards .card", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.4, stagger: 0.42, ease: "power3.out" }, a + 2.3);
+      tl.fromTo("#wire", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, a + 4.1);
+      tl.fromTo("#app-foot", { opacity: 0 }, { opacity: 1, duration: 0.4 }, a + 4.2);
+      tl.fromTo("#app-foot .livechip i", { scale: 1 }, { scale: 1.9, duration: 0.3, yoyo: true, repeat: 3, ease: "power1.inOut" }, a + 5.4);
+      tl.to("#app", { opacity: 0, duration: 0.3 }, a + 8.0);
+
+      // Outro
+      const o = 39.2;
+      tl.fromTo("#outro", { opacity: 0 }, { opacity: 1, duration: 0.4 }, o);
+      tl.fromTo("#outro .brand", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, o + 0.2);
+      tl.fromTo("#outro h1", { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, o + 0.35);
+      tl.fromTo("#outro .ways span", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.07, ease: "power3.out" }, o + 0.9);
+      tl.fromTo("#outro .closing", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, o + 1.4);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
