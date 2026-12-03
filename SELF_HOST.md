@@ -48,6 +48,15 @@ export REALTIME_API_URL="http://127.0.0.1:3040"
 export REALTIME_API_KEY="choose-a-long-random-string"   # omit if the server has no keys
 ```
 
+The plugin's link reading uses that key. Its `scrape` tool connects without one, which a self-hosted
+server with keys refuses (browser sign-in is part of the hosted service only). If your server has
+keys, add the tool yourself with the key in a header:
+
+```sh
+claude mcp add --transport http realtime-local http://127.0.0.1:3040/mcp \
+  --header "Authorization: Bearer $REALTIME_API_KEY"
+```
+
 MCP clients connect to `http://127.0.0.1:3040/mcp`. See the [README](README.md#install-the-plugin)
 for the per-tool configuration and replace the hosted URL with yours.
 

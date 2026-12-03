@@ -7,7 +7,7 @@
     {
       "name": "realtime",
       "source": "./apps/plugin",
-      "description": "Realtime Fetch: URLs in prompts are fetched automatically as clean markdown, plus a scrape tool for any other page. JavaScript-rendered pages included."
+      "description": "Realtime Fetch: URLs in prompts are read automatically as clean markdown, plus a scrape tool for any other page. Sign in through /mcp, no API key needed. JavaScript-rendered pages included."
     }
   ]
 }

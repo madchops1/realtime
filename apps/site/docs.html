@@ -63,21 +63,23 @@
 
   <article class="prose">
     <h1>Documentation</h1>
-    <p class="lead">Realtime Fetch lets your AI tools read live web pages. Install it in the tool you use, or call the HTTP API from your own code. Both use the same API key.</p>
+    <p class="lead">Realtime Fetch lets your AI tools read live web pages. Install it in the tool you use, or call the HTTP API from your own code. Both use the same account.</p>
 
     <h2 id="install">Install</h2>
-    <p>Every install uses the same API key. Choose <em>Get an API key</em>, complete checkout, and copy the key from the page you land on. It starts with <code>rt_live_</code> and is shown once.</p>
-    <p>Most tools read the key from an environment variable, so set it once in your shell profile (<code>~/.zshrc</code> or <code>~/.bashrc</code>) and restart the tool:</p>
+    <p>Every install uses the same account. Choose <em>Get an API key</em>, complete checkout, and copy the key from the page you land on. It starts with <code>rt_live_</code> and is shown once.</p>
+    <p>Claude Code, Claude and ChatGPT sign in through your browser and need no key. The other tools read the key from an environment variable, so set it once in your shell profile (<code>~/.zshrc</code> or <code>~/.bashrc</code>) and restart the tool:</p>
     <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>export REALTIME_API_KEY="rt_live_..."</code></pre></div>
 
     <h3 id="install-claude-code">Claude Code</h3>
     <p>The plugin does two things: any URL you paste in a prompt is fetched automatically and added to Claude's context (up to 3 per prompt), and Claude gets a <code>scrape</code> tool it can call for other pages.</p>
-    <p>With <code>REALTIME_API_KEY</code> set, run these inside Claude Code:</p>
+    <p>Run these inside Claude Code:</p>
     <div class="code"><div class="code-head"><span>Claude Code</span></div><pre><code>/plugin marketplace add madchops1/realtime
 /plugin install realtime@realtime</code></pre></div>
-    <p>If you only want the <code>scrape</code> tool, without automatic link reading, add the server on its own instead:</p>
-    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>claude mcp add --transport http realtime https://api.realtimefetch.com/mcp \
-  --header "Authorization: Bearer $REALTIME_API_KEY"</code></pre></div>
+    <p>Then run <code>/mcp</code>, choose <strong>realtime</strong> and sign in. A Realtime Fetch page opens in your browser: sign in and choose <strong>Allow</strong>. Claude Code keeps its own token and never sees your API key.</p>
+    <p>Once signed in, Claude reads pasted links with the <code>scrape</code> tool. If <code>REALTIME_API_KEY</code> is also set, the plugin fetches them itself before Claude starts, which saves a step.</p>
+    <p>If you only want the <code>scrape</code> tool, without automatic link reading, add the server on its own instead and sign in the same way:</p>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>claude mcp add --transport http realtime https://api.realtimefetch.com/mcp</code></pre></div>
+    <p>To use your API key in place of the browser sign-in, add <code>--header "Authorization: Bearer $REALTIME_API_KEY"</code> to that command.</p>
 
     <h3 id="install-claude">Claude (web and desktop)</h3>
     <ol>
@@ -167,16 +169,14 @@ bearer_token_env_var = "REALTIME_API_KEY"</code></pre></div>
     <div class="table-wrap"><table>
       <thead><tr><th scope="col">Variable</th><th scope="col">Description</th></tr></thead>
       <tbody>
-        <tr><th scope="row"><code>REALTIME_API_KEY</code></th><td>Required. Your API key.</td></tr>
-        <tr><th scope="row"><code>REALTIME_HOOK</code></th><td>Set to <code>off</code> to disable automatic fetching of URLs in prompts. The <code>scrape</code> tool stays available.</td></tr>
+        <tr><th scope="row"><code>REALTIME_API_KEY</code></th><td>Optional. With it set, pasted links are fetched before Claude starts. Without it, sign in through <code>/mcp</code> and Claude reads them with the <code>scrape</code> tool.</td></tr>
+        <tr><th scope="row"><code>REALTIME_HOOK</code></th><td>Set to <code>off</code> to disable automatic reading of URLs in prompts. The <code>scrape</code> tool stays available.</td></tr>
         <tr><th scope="row"><code>REALTIME_HOOK_MAX_URLS</code></th><td>How many URLs to fetch per prompt. Default 3.</td></tr>
         <tr><th scope="row"><code>REALTIME_HOOK_MAX_CHARS</code></th><td>How many characters of each page to add to context. Default 20000.</td></tr>
       </tbody>
     </table></div>
-    <div class="code"><div class="code-head"><span>Shell profile</span></div><pre><code># ~/.zshrc or ~/.bashrc
-export REALTIME_API_KEY="rt_live_..."
-
-# Optional
+    <div class="code"><div class="code-head"><span>Shell profile</span></div><pre><code># ~/.zshrc or ~/.bashrc, all optional
+export REALTIME_API_KEY="rt_live_..."  # fetch pasted links before Claude starts
 export REALTIME_HOOK=off              # turn off automatic fetching of pasted URLs
 export REALTIME_HOOK_MAX_URLS=3       # URLs fetched per prompt (default 3)
 export REALTIME_HOOK_MAX_CHARS=20000  # characters of each page added to context (default 20000)</code></pre></div>

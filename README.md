@@ -21,14 +21,15 @@ Fetch reads the page at the moment you ask and hands your AI the main content as
 menus and other page chrome stripped. Pages that build their content with JavaScript are rendered in
 a real browser first.
 
-- **A plugin for your AI tools.** One install per tool, one API key for all of them.
+- **A plugin for your AI tools.** One install per tool, one account for all of them.
 - **An HTTP API** for your own code: `POST /v1/scrape` with a URL, get JSON back.
 - **Hosted or self-hosted.** Use [realtimefetch.com](https://realtimefetch.com) at $0.01 per page, or run the scraper yourself.
 
 ## Install the plugin
 
-Get an API key at [realtimefetch.com](https://realtimefetch.com), then set it once in your shell
-profile. Most tools read it from there.
+Create an account at [realtimefetch.com](https://realtimefetch.com). Claude Code, Claude and ChatGPT
+sign in through your browser. The other tools read your API key from the environment, so set it once
+in your shell profile:
 
 ```sh
 export REALTIME_API_KEY="rt_live_..."
@@ -44,6 +45,9 @@ The full plugin: links you paste are read automatically (up to 3 per prompt), an
 /plugin install realtime@realtime
 ```
 
+Then run `/mcp`, choose **realtime** and sign in. A Realtime Fetch page opens in your browser: sign
+in and choose **Allow**. No API key is needed.
+
 ### Claude (web and desktop)
 
 1. Open **Customize → Connectors → Add → Add custom connector**.
@@ -56,7 +60,7 @@ The full plugin: links you paste are read automatically (up to 3 per prompt), an
 2. Enter the URL `https://api.realtimefetch.com/mcp`, leave authentication on **OAuth** and choose **Create**.
 3. On the Realtime Fetch page that opens, sign in or paste your API key, and choose **Allow**.
 
-Claude and ChatGPT sign in with OAuth: the app gets its own token and never sees your key. Rotating
+Claude Code, Claude and ChatGPT sign in with OAuth: the app gets its own token and never sees your key. Rotating
 your key disconnects every connected app.
 
 ### Cursor

@@ -39,7 +39,8 @@ export REALTIME_API_URL="http://127.0.0.1:3040"
 claude --plugin-dir apps/plugin
 ```
 
-Paste a URL into a prompt; the hook fetches it through your local server.
+Paste a URL into a prompt; the hook fetches it through your local server. Against the hosted API
+without `REALTIME_API_KEY`, the hook asks Claude to read the link with the `scrape` tool instead.
 
 ## Preview the site
 

@@ -2,10 +2,7 @@
   "mcpServers": {
     "realtime": {
       "type": "http",
-      "url": "${REALTIME_API_URL:-https://api.realtimefetch.com}/mcp",
-      "headers": {
-        "Authorization": "Bearer ${REALTIME_API_KEY:-not-set}"
-      }
+      "url": "${REALTIME_API_URL:-https://api.realtimefetch.com}/mcp"
     }
   }
 }

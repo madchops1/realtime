@@ -85,11 +85,11 @@
 
 <section class="rule" id="install">
   <div class="wrap">
-    <div class="marker-strip"><p class="marker"><i>01</i><em>/ 06</em><span>Install</span></p><p class="readout">one key · every tool</p></div>
+    <div class="marker-strip"><p class="marker"><i>01</i><em>/ 06</em><span>Install</span></p><p class="readout">one account · every tool</p></div>
     <div class="section-body">
       <div class="section-head">
         <h2>Install it <span class="accent">where you already work.</span></h2>
-        <p>Pick your tool. Each one takes a couple of minutes and uses the same API key.</p>
+        <p>Pick your tool. Each one takes a couple of minutes and uses the same account.</p>
       </div>
       <div class="install" data-tabs>
         <div class="install-nav" role="tablist" aria-label="AI tool">
@@ -105,9 +105,9 @@
           <h3>Claude Code</h3>
           <p>The full plugin. Links you paste are read automatically, up to 3 per prompt, and Claude gets a <code>scrape</code> tool for any other page.</p>
           <ol class="steps">
-            <li><strong>Set your key</strong> in your shell profile, before starting Claude Code.<div class="code"><div class="code-head"><span>Shell</span></div><pre><code><span class="tk-k">export</span> REALTIME_API_KEY=<span class="tk-s">"rt_live_..."</span></code></pre></div></li>
             <li><strong>Install the plugin</strong> from inside Claude Code.<div class="code term"><div class="code-head"><span>Claude Code</span></div><pre><code><span class="tk-k">/plugin</span> marketplace add madchops1/realtime
 <span class="tk-k">/plugin</span> install realtime@realtime</code></pre></div></li>
+            <li><strong>Sign in.</strong> Run <code>/mcp</code>, choose <strong>realtime</strong> and sign in. A Realtime Fetch page opens in your browser: choose <strong>Allow</strong>.</li>
             <li><strong>Paste a link</strong> into your next prompt. Claude answers from the page as it is right now.</li>
           </ol>
           <p class="muted small"><a href="/docs#install-claude-code">Full Claude Code setup</a></p>

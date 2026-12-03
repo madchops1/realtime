@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // UserPromptSubmit hook: scrape URLs mentioned in the prompt and hand the pages to Claude as context.
+// With REALTIME_API_KEY set it fetches the pages itself. Without one (the usual case: the user signed
+// in through /mcp) it asks Claude to read them with the scrape tool.
 // Zero dependencies (Node 18+). It must never block or fail a prompt, so every error path exits 0.
 
 // Defaults to the hosted service; point REALTIME_API_URL at http://127.0.0.1:3040 for a local server.
@@ -101,16 +103,19 @@ async function main() {
   const urls = findUrls(prompt);
   if (urls.length === 0) return;
 
-  // Without a key the hosted service would refuse every URL; say so once instead of failing each one.
+  // Signed in through /mcp rather than with a key: the hook holds no credential of its own, so it
+  // hands the links to Claude, whose scrape tool carries the sign-in.
   if (HOSTED && !API_KEY) {
     process.stdout.write(
       JSON.stringify({
         hookSpecificOutput: {
           hookEventName: 'UserPromptSubmit',
           additionalContext:
-            'The realtime plugin did not fetch the linked page(s): REALTIME_API_KEY is not set. ' +
-            'If the user expects the pages to be read, tell them to get a key at https://realtimefetch.com ' +
-            'and set REALTIME_API_KEY before starting Claude Code.',
+            `The realtime plugin found ${urls.length === 1 ? 'this link' : 'these links'} in the prompt:\n` +
+            urls.map((url) => `- ${url}`).join('\n') +
+            "\n\nRead each one with the realtime plugin's scrape tool before answering, so the answer comes " +
+            'from the page as it is now. If that tool is missing or says sign-in is needed, tell the user ' +
+            'to run /mcp, choose the realtime server and sign in.',
         },
       }),
     );
