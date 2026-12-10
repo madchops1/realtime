@@ -18,6 +18,7 @@ import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
+import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 import type { Construct } from 'constructs';
 
 const DOMAIN = 'realtimefetch.com';
@@ -26,6 +27,13 @@ const API_DOMAIN = `api.${DOMAIN}`;
 const SSM_PREFIX = '/realtimefetch';
 /** Hard ceiling on simultaneous scrapes, and so on what a runaway client can cost. */
 const MAX_CONCURRENT_SCRAPES = 100;
+/**
+ * Requests one address may send the API in a minute before CloudFront turns it away. Well above the
+ * API's own per-key limit (120 a minute), so that several customers behind one address, such as an AI
+ * tool's servers, are not caught. AWS WAF checks about every 10 seconds, so this stops a flood that
+ * lasts, not the first seconds of one.
+ */
+const MAX_REQUESTS_PER_ADDRESS_PER_MINUTE = 600;
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
@@ -199,8 +207,48 @@ class RealtimeFetchStack extends cdk.Stack {
         },
       ],
     };
+    // Turns a flood from one address away at CloudFront, before it reaches the function.
+    const apiFirewall = new wafv2.CfnWebACL(this, 'ApiFirewall', {
+      scope: 'CLOUDFRONT',
+      description: 'Realtime Fetch API: per-address rate limit',
+      defaultAction: { allow: {} },
+      visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'RealtimeFetchApi', sampledRequestsEnabled: true },
+      customResponseBodies: {
+        rateLimited: {
+          contentType: 'APPLICATION_JSON',
+          content: JSON.stringify({
+            success: false,
+            error: { code: 'RATE_LIMITED', message: 'Too many requests. Slow down and retry shortly.' },
+          }),
+        },
+      },
+      rules: [
+        {
+          name: 'RateLimitPerAddress',
+          priority: 0,
+          statement: {
+            rateBasedStatement: {
+              aggregateKeyType: 'IP',
+              limit: MAX_REQUESTS_PER_ADDRESS_PER_MINUTE,
+              evaluationWindowSec: 60,
+            },
+          },
+          action: {
+            block: {
+              customResponse: {
+                responseCode: 429,
+                customResponseBodyKey: 'rateLimited',
+                responseHeaders: [{ name: 'Retry-After', value: '60' }],
+              },
+            },
+          },
+          visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'RealtimeFetchApiRateLimited', sampledRequestsEnabled: true },
+        },
+      ],
+    });
     const apiDistribution = new cloudfront.Distribution(this, 'ApiDistribution', {
       comment: 'Realtime Fetch API',
+      webAclId: apiFirewall.attrArn,
       domainNames: [API_DOMAIN],
       certificate,
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
@@ -325,7 +373,6 @@ function handler(event) {
 
     new cdk.CfnOutput(this, 'SiteUrl', { value: `https://${DOMAIN}` });
     new cdk.CfnOutput(this, 'ApiUrl', { value: `https://${API_DOMAIN}` });
-    new cdk.CfnOutput(this, 'ApiFunctionUrl', { value: apiUrl.url });
     new cdk.CfnOutput(this, 'ApiFunctionName', { value: api.functionName });
     new cdk.CfnOutput(this, 'TableName', { value: table.tableName });
   }
