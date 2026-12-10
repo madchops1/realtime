@@ -1,0 +1,41 @@
+{
+  "name": "realtimefetch",
+  "version": "0.1.0",
+  "description": "Node client for Realtime Fetch: get the live contents of any public web page as clean markdown.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "bin": {
+    "realtimefetch": "./src/cli.js"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "scraping",
+    "markdown",
+    "llm",
+    "ai",
+    "web",
+    "realtime fetch"
+  ],
+  "homepage": "https://realtimefetch.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/madchops1/realtime.git",
+    "directory": "sdks/node"
+  }
+}
