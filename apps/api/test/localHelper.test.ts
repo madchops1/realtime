@@ -124,7 +124,8 @@ describe('local helper', () => {
             socket.send(JSON.stringify({ type: 'result', id: message.id, ok: false, code: 'PERMIT_NEEDED', message: 'No permit' }));
           } else if (message.type === 'read') {
             reads++;
-            socket.send(JSON.stringify({ type: 'result', id: message.id, ok: true, url: message.url, title: 'Members', markdown: 'Members only. '.repeat(40), readAt: new Date().toISOString(), looksLikeLogin: false }));
+            const missing = message.url.endsWith('/missing');
+            socket.send(JSON.stringify({ type: 'result', id: message.id, ok: true, url: message.url, status: missing ? 404 : 200, title: missing ? 'Not found' : 'Members', markdown: (missing ? 'Nothing here. ' : 'Members only. ').repeat(40), readAt: new Date().toISOString(), looksLikeLogin: false }));
           }
         };
       });
@@ -163,6 +164,15 @@ describe('local helper', () => {
       assert.equal(usage.length, 1);
       assert.equal(usage[0].customerId, 'cus_1');
       assert.equal(await store.getUsage('cus_1', currentPeriod()), 1);
+
+      // The site's error page is handed over but not counted: its permit pays for the next page.
+      const missing = await call('https://example.com/missing');
+      assert.match(missing.content[0].text, /Not counted/);
+      assert.match(missing.content[0].text, /answered HTTP 404/);
+      assert.equal(usage.length, 2);
+      const third = await call('https://example.com/members');
+      assert.match(third.content[0].text, /Counted as one scrape/);
+      assert.equal(usage.length, 2);
     } finally {
       ws.close();
       child.kill();

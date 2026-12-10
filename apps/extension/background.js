@@ -152,9 +152,10 @@ async function readNow({ url, onlyMainContent, includeLinks, permit: presented }
       throw fail('NOT_READABLE', `The page could not be read. It may have moved to a site other than ${host}, which is not approved`);
     }
     if (!page) throw fail('NOT_READABLE', 'The page returned nothing');
-    // The permit is spent once a real page is handed over. A page that failed, or a sign-in page
-    // shown in place of the one asked for, leaves it good for the next read.
-    if (permit && !page.looksLikeLogin) await spendPermit(permit);
+    // The permit is spent once a real page is handed over. A page that failed, a sign-in page
+    // shown in place of the one asked for, or an error page (HTTP 404 and the like) leaves it good
+    // for the next read.
+    if (permit && !page.looksLikeLogin && !(page.status >= 400)) await spendPermit(permit);
     const readAt = new Date().toISOString();
     remember({ at: readAt, url: page.url });
     return { ...page, readAt };

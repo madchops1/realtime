@@ -21,7 +21,8 @@ Each page delivered counts as one scrape on your Realtime Fetch account, at the 
 other scrape and out of the same free allowance. To count it, the helper sends Realtime Fetch an
 empty request before the page is opened: not which page, and never what it said. Realtime Fetch
 answers with a signed permit for one page, and the extension reads nothing without one. A page that
-fails to load, is refused, or turns out to be a sign-in page does not use up its permit: the count
+fails to load, is refused, or turns out to be a sign-in page or the site's error page (such as "not
+found") does not use up its permit: the count
 is kept for up to a week and pays for the next page you read.
 
 ## Install

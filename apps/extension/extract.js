@@ -203,6 +203,8 @@
 
     return {
       url: location.href,
+      // The HTTP status the site answered with, so an error page is not taken for the page asked for.
+      status: performance.getEntriesByType('navigation')[0]?.responseStatus || undefined,
       title,
       markdown: productData ? `${productData}\n\n${body}`.trim() : body,
       links: options.includeLinks ? [...links].slice(0, MAX_LINKS) : undefined,

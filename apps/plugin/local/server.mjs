@@ -572,7 +572,9 @@ function format(url, result, maxChars = DEFAULT_MAX_CHARS) {
     '',
     truncated ? body.slice(0, maxChars) : body,
   ];
-  if (result.looksLikeLogin) {
+  if (result.status >= 400) {
+    lines.push('', `[The site answered HTTP ${result.status}, so this is its error page, not the page that was asked for. It was not counted.]`);
+  } else if (result.looksLikeLogin) {
     lines.push('', '[This looks like a sign-in page, not the page that was asked for. Ask the user to sign in to the site in their browser, then read it again.]');
   } else if (body.trim().length < 200) {
     lines.push('', '[Little or no readable text was found on this page. Try again with onlyMainContent: false for the whole page.]');
@@ -631,9 +633,10 @@ async function callTool(args) {
       savePermit(permit);
       result = await read({ ...request, permit });
     }
-    // The extension spends the permit when it hands over a real page. A page that failed, or a
-    // sign-in page in place of the one asked for, leaves it good, so it is kept for the next page.
-    const delivered = Boolean(result?.ok && !result.looksLikeLogin);
+    // The extension spends the permit when it hands over a real page. A page that failed, a
+    // sign-in page in place of the one asked for, or an error page (HTTP 404 and the like) leaves
+    // it good, so it is kept for the next page.
+    const delivered = Boolean(result?.ok && !result.looksLikeLogin && !(result.status >= 400));
     savePermit(delivered || result?.code === 'PERMIT_INVALID' ? undefined : permit);
     if (result?.ok) result.counted = delivered && counted;
     return format(url.href, result, maxChars);
