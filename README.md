@@ -23,6 +23,9 @@
   <a href="https://github.com/madchops1/realtime/graphs/contributors">
     <img src="https://img.shields.io/github/contributors/madchops1/realtime.svg" alt="GitHub Contributors">
   </a>
+  <a href="https://glama.ai/mcp/servers/madchops1/realtime">
+    <img src="https://glama.ai/mcp/servers/madchops1/realtime/badges/score.svg" alt="madchops1/realtime MCP server">
+  </a>
   <a href="https://realtimefetch.com">
     <img src="https://img.shields.io/badge/Visit-realtimefetch.com-1f3cff" alt="Visit realtimefetch.com">
   </a>
