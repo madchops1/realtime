@@ -29,8 +29,8 @@ do not need any of this to [self-host](../SELF_HOST.md) the scraper.
 
 - `api.realtimefetch.com` → CloudFront → Lambda Function URL → the API in `apps/api`. The Function URL
   only answers requests signed by the distribution, so the API cannot be reached around CloudFront.
-  A small Lambda@Edge function (`api-edge.cjs`) prepares each request for signing, and an AWS WAF
-  rule turns away any one address that sends more than 600 requests in a minute.
+  A small Lambda@Edge function (`api-edge.cjs`) prepares each request for signing and
+  answers a scrape request that carries no key itself, so those never reach the API. An AWS WAF rule turns away any one address that sends more than 600 requests in a minute.
 - DynamoDB table: accounts (API keys are stored as SHA-256 hashes), rate-limit buckets, monthly usage,
   and OAuth clients, codes and tokens (hashed; codes and tokens expire through the table's TTL)
 - SQS queue → Lambda → Stripe Billing Meter events (one per billable scrape, de-duplicated by id)

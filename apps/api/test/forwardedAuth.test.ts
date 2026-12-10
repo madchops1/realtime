@@ -10,10 +10,10 @@ const edge = createRequire(import.meta.url)(fileURLToPath(new URL('../../../infr
 const SHA_EMPTY = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const SHA_ABC = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
 
-function edgeEvent(method: string, headers: Record<string, string>, body?: { data: string; encoding?: string; inputTruncated?: boolean }) {
+function edgeEvent(method: string, headers: Record<string, string>, body?: { data: string; encoding?: string; inputTruncated?: boolean }, uri = '/v1/account') {
   const cf: Record<string, Array<{ key: string; value: string }>> = {};
   for (const [k, v] of Object.entries(headers)) cf[k.toLowerCase()] = [{ key: k, value: v }];
-  return { Records: [{ cf: { request: { method, uri: '/v1/scrape', headers: cf, ...(body ? { body: { encoding: 'base64', inputTruncated: false, ...body } } : {}) } } }] };
+  return { Records: [{ cf: { request: { method, uri, headers: cf, ...(body ? { body: { encoding: 'base64', inputTruncated: false, ...body } } : {}) } } }] };
 }
 
 describe('caller authorization behind the signed Function URL', () => {
@@ -39,6 +39,28 @@ describe('caller authorization behind the signed Function URL', () => {
     const out = await edge.handler(edgeEvent('POST', {}, { data: 'AAAA', inputTruncated: true }));
     assert.equal(out.status, '413');
     assert.equal(JSON.parse(out.body).error.code, 'PAYLOAD_TOO_LARGE');
+  });
+
+  it('the edge answers a scrape with no key itself, and passes one with a key on', async () => {
+    for (const uri of ['/v1/scrape', '/v1/local-read']) {
+      for (const headers of [{}, { Authorization: 'AWS4-HMAC-SHA256 Credential=x' }, { Authorization: 'Bearer ' }, { 'X-API-Key': '' }]) {
+        const out = await edge.handler(edgeEvent('POST', headers, undefined, uri));
+        assert.equal(out.status, '401');
+        assert.deepEqual(JSON.parse(out.body), { success: false, error: { code: 'UNAUTHORIZED', message: 'Missing or invalid API key' } });
+      }
+      for (const headers of [{ Authorization: 'Bearer rt_live_x' }, { 'X-API-Key': 'rt_live_x' }]) {
+        const out = await edge.handler(edgeEvent('POST', headers, undefined, uri));
+        assert.equal(out.status, undefined);
+        assert.equal(out.uri, uri);
+      }
+    }
+  });
+
+  it('the edge leaves a keyless call to any other route, and a preflight, to the API', async () => {
+    for (const uri of ['/mcp', '/health', '/v1/account', '/v1/billing/trial', '/oauth/token', '/v1/scrape/']) {
+      assert.equal((await edge.handler(edgeEvent('POST', {}, undefined, uri))).status, undefined);
+    }
+    assert.equal((await edge.handler(edgeEvent('OPTIONS', {}, undefined, '/v1/scrape'))).status, undefined);
   });
 
   it('the Lambda puts the forwarded header back', () => {
