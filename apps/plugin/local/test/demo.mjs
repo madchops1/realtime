@@ -2,10 +2,14 @@
 // Asks the browser extension for one page, the way an AI tool would, and prints the result.
 // For trying the extension without an AI tool (and for the Chrome Web Store reviewers).
 //   node apps/plugin/local/test/demo.mjs https://example.com/
+//   node apps/plugin/local/test/demo.mjs https://example.com/ --key=rt_live_...
 //   node apps/plugin/local/test/demo.mjs https://example.com/ --no-account
 // It starts the helper, waits for the extension to connect (up to 40 seconds) and reads the page.
 // With --no-account the helper is pointed at a stand-in for a self-hosted server without accounts,
-// started here, so no Realtime Fetch sign-in is asked for and nothing is counted.
+// started here, so no Realtime Fetch sign-in is asked for and nothing is counted. That only works
+// with an extension loaded without a permit key (SELF_HOST.md): the published extension reads a page
+// only when the hosted service has counted it. With --key the helper signs in with that API key
+// instead of opening the sign-in page in the browser.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
@@ -14,11 +18,13 @@ import { fileURLToPath } from 'node:url';
 
 const url = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
 if (!url) {
-  console.error('Usage: node demo.mjs <url> [--no-account]');
+  console.error('Usage: node demo.mjs <url> [--key=<API key> | --no-account]');
   process.exit(2);
 }
 
 const env = { ...process.env };
+const key = process.argv.find((arg) => arg.startsWith('--key='))?.slice('--key='.length);
+if (key) env.REALTIME_API_KEY = key;
 if (process.argv.includes('--no-account')) {
   const standIn = createServer((req, res) => {
     const counting = req.method === 'POST' && req.url === '/v1/local-read';

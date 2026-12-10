@@ -73,7 +73,7 @@ Reads a web page in the user's own browser when the user's AI tool asks for it, 
 Used to read the content of the page the user's AI tool asked for. After the page loads in a background tab, the extension runs its own bundled script in that tab to turn the page into text. The script only reads the page; it does not change it.
 
 **storage**
-Stores the user's settings in the browser: the sites they unblocked, the list of the last 50 pages read (shown to the user in the settings page, and clearable), an identifier of the local helper program the extension is paired with, and counters used to pace reads.
+Stores the user's settings in the browser: the sites they unblocked, the list of the last 50 pages read (shown to the user in the settings page, and clearable), an identifier of the local helper program the extension is paired with, counters used to pace reads, and the identifiers of the read permits already used (so that one permit cannot be used for two pages; each is dropped when it expires).
 
 **alarms**
 Wakes the background worker every 30 seconds to check whether the local helper program has started, so the extension is connected when the user's AI tool asks for a page.
@@ -108,14 +108,18 @@ https://realtimefetch.com/privacy
 
 ## Test instructions tab
 
-The extension works together with a helper program on the same computer. To test it:
+The dashboard's copy of this text carries the real API key of the reviewers' test account in place
+of `REVIEWER_KEY`. Do not put that key in this file.
+
+The extension works together with a helper program on the same computer, and reads a page only when
+it has been counted on a Realtime Fetch account. A test account is provided. To test it:
 
 1. Install Node.js 18 or newer.
-2. Download https://github.com/madchops1/realtime and run:
-   `node apps/plugin/local/test/demo.mjs https://example.com/ --no-account`
-   This starts the helper and asks the extension for the page, as an AI tool would.
+2. Download https://github.com/madchops1/realtime and, in its folder, run:
+   `node apps/plugin/local/test/demo.mjs https://example.com/ --key=REVIEWER_KEY`
+   This starts the helper, signs it in to the test account with that key, and asks the extension for the page, as an AI tool would.
 3. The extension opens a window asking to allow example.com. Choose "Allow this site" and confirm the browser's prompt.
 4. The page is opened in a background tab, read and closed. Its text is printed in the terminal.
 5. Open the extension's settings (click its icon) to see the connection status, the allowed site and the page in "Recently read".
 
-No account or sign-in is needed for this test.
+No sign-in in the browser is needed for this test. The username and password fields are not used: the key in step 2 is the only credential.
