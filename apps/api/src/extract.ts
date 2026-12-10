@@ -67,8 +67,18 @@ export function extract(rawHtml: string, baseUrl: string, opts: { onlyMainConten
     if (abs.startsWith('http')) links.add(abs);
   }
   for (const img of document.querySelectorAll('img[src]')) {
-    const abs = resolve(img.getAttribute('src'), baseUrl);
-    if (abs) img.setAttribute('src', abs);
+    const src = img.getAttribute('src');
+    const abs = resolve(src, baseUrl);
+    if (abs) {
+      img.setAttribute('src', abs);
+      continue;
+    }
+    // An image written into the page as data would fill the markdown with its encoding. Use the
+    // address a lazy-loading page keeps beside it, or leave the image out.
+    if (!/^\s*data:/i.test(src ?? '')) continue;
+    const real = resolve(img.getAttribute('data-src'), baseUrl);
+    if (real) img.setAttribute('src', real);
+    else img.remove();
   }
 
   // Read before the scripts are removed: shops publish price and stock here even when the visible

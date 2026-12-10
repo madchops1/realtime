@@ -107,6 +107,16 @@ describe('extract', () => {
     assert.match(out.markdown, /Footer boilerplate/);
   });
 
+  it('leaves out an image written into the page as data, or uses its lazy-load address', () => {
+    const data = 'data:image/png;base64,AAAA';
+    const html = `<!doctype html><html><head><title>Pics</title></head><body><p>Intro text.</p><img src="${data}" alt="inline"><img src="${data}" data-src="/real.png" alt="lazy"><img src="/plain.png" alt="plain"></body></html>`;
+    const out = extract(html, 'https://example.com/a', { onlyMainContent: false });
+    assert.doesNotMatch(out.markdown, /data:image/);
+    assert.doesNotMatch(out.markdown, /inline/);
+    assert.match(out.markdown, /!\[lazy\]\(https:\/\/example\.com\/real\.png\)/);
+    assert.match(out.markdown, /!\[plain\]\(https:\/\/example\.com\/plain\.png\)/);
+  });
+
   it('keeps a listing when the only article-like block is a small part of the page', () => {
     const cards = Array.from({ length: 40 }, (_, i) => `<li><h4>Jacket ${i}</h4><span>$${i + 50}.00</span></li>`).join('');
     const listing = `<!doctype html><html><head><title>Jackets</title></head><body><main><ul>${cards}</ul></main>
