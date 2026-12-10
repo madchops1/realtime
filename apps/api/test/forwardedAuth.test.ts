@@ -43,12 +43,14 @@ describe('caller authorization behind the signed Function URL', () => {
 
   it('the edge answers a scrape with no key itself, and passes one with a key on', async () => {
     for (const uri of ['/v1/scrape', '/v1/local-read']) {
-      for (const headers of [{}, { Authorization: 'AWS4-HMAC-SHA256 Credential=x' }, { Authorization: 'Bearer ' }, { 'X-API-Key': '' }]) {
+      const keyless: Record<string, string>[] = [{}, { Authorization: 'AWS4-HMAC-SHA256 Credential=x' }, { Authorization: 'Bearer ' }, { 'X-API-Key': '' }];
+      for (const headers of keyless) {
         const out = await edge.handler(edgeEvent('POST', headers, undefined, uri));
         assert.equal(out.status, '401');
         assert.deepEqual(JSON.parse(out.body), { success: false, error: { code: 'UNAUTHORIZED', message: 'Missing or invalid API key' } });
       }
-      for (const headers of [{ Authorization: 'Bearer rt_live_x' }, { 'X-API-Key': 'rt_live_x' }]) {
+      const keyed: Record<string, string>[] = [{ Authorization: 'Bearer rt_live_x' }, { 'X-API-Key': 'rt_live_x' }];
+      for (const headers of keyed) {
         const out = await edge.handler(edgeEvent('POST', headers, undefined, uri));
         assert.equal(out.status, undefined);
         assert.equal(out.uri, uri);
