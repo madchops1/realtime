@@ -40,6 +40,9 @@ The local helper and the extension have their own tests, which need Node 22 or n
 node --test apps/plugin/local/test/*.test.mjs
 ```
 
+Every push and pull request runs these, the client packages' tests and a check that
+`apps/plugin-directory` is current ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
 To try a change to the extension, load `apps/extension` with **Load unpacked** at
 `chrome://extensions` and press its reload button after each edit.
 

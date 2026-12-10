@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # The oldest Node the API supports (engines in apps/api/package.json).
+          node-version: '20.9'
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+
+  helper:
+    name: Local helper
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # These tests use the WebSocket client built into Node 22.
+          node-version: '22'
+      - run: node --test apps/plugin/local/test/*.test.mjs
+
+  node-client:
+    name: Node client (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['18', '22']
+    defaults:
+      run:
+        working-directory: sdks/node
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+
+  python-client:
+    name: Python client (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.13']
+    defaults:
+      run:
+        working-directory: sdks/python
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      # The client has no dependencies and its tests use only the standard library.
+      - run: python -m unittest discover -s tests -v
+
+  generated:
+    name: Generated files are current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node scripts/build-directory-plugin.mjs
+      - name: apps/plugin-directory matches apps/plugin
+        run: |
+          if [ -n "$(git status --porcelain apps/plugin-directory)" ]; then
+            git status --short apps/plugin-directory
+            git diff apps/plugin-directory
+            echo "::error::apps/plugin-directory is out of date. Run: node scripts/build-directory-plugin.mjs"
+            exit 1
+          fi
