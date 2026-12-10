@@ -108,18 +108,17 @@ https://realtimefetch.com/privacy
 
 ## Test instructions tab
 
-The dashboard's copy of this text carries the real API key of the reviewers' test account in place
-of `REVIEWER_KEY`. Do not put that key in this file.
+Username and password are left empty. The "Additional instructions" field holds at most 500
+characters, so the text is short. The dashboard's copy carries the real API key of the reviewers'
+test account in place of `REVIEWER_KEY` (40 characters, which brings the text to 461). Do not put
+that key in this file.
 
-The extension works together with a helper program on the same computer, and reads a page only when
-it has been counted on a Realtime Fetch account. A test account is provided. To test it:
-
-1. Install Node.js 18 or newer.
-2. Download https://github.com/madchops1/realtime and, in its folder, run:
-   `node apps/plugin/local/test/demo.mjs https://example.com/ --key=REVIEWER_KEY`
-   This starts the helper, signs it in to the test account with that key, and asks the extension for the page, as an AI tool would.
-3. The extension opens a window asking to allow example.com. Choose "Allow this site" and confirm the browser's prompt.
-4. The page is opened in a background tab, read and closed. Its text is printed in the terminal.
-5. Open the extension's settings (click its icon) to see the connection status, the allowed site and the page in "Recently read".
-
-No sign-in in the browser is needed for this test. The username and password fields are not used: the key in step 2 is the only credential.
+```
+Needs Node.js 18+.
+1. Download https://github.com/madchops1/realtime
+2. In that folder run:
+node apps/plugin/local/test/demo.mjs https://example.com/ --key=REVIEWER_KEY
+3. A window asks to allow example.com. Click "Allow this site" and confirm Chrome's prompt.
+4. The page's text prints in the terminal. The extension's settings (click its icon) list it under "Recently read".
+The key is a test account's. No other sign-in is needed.
+```
