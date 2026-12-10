@@ -14,6 +14,12 @@
   <a href="https://github.com/madchops1/realtime/stargazers">
     <img src="https://img.shields.io/github/stars/madchops1/realtime" alt="GitHub stars">
   </a>
+  <a href="https://pepy.tech/project/realtimefetch">
+    <img src="https://img.shields.io/pepy/dt/realtimefetch?label=pip%20downloads" alt="PyPI downloads">
+  </a>
+  <a href="https://www.npmjs.com/package/realtimefetch">
+    <img src="https://img.shields.io/npm/dt/realtimefetch?label=npm%20downloads" alt="npm downloads">
+  </a>
   <a href="https://github.com/madchops1/realtime/graphs/contributors">
     <img src="https://img.shields.io/github/contributors/madchops1/realtime.svg" alt="GitHub Contributors">
   </a>
@@ -228,9 +234,32 @@ curl https://api.realtimefetch.com/v1/scrape \
 }
 ```
 
+There is a client package for [Python](sdks/python) and for [Node](sdks/node). Both read
+`REALTIME_API_KEY` from the environment.
+
+```sh
+pip install realtimefetch
+```
+
+```python
+from realtimefetch import RealtimeFetch
+
+print(RealtimeFetch().markdown("https://quotes.toscrape.com/js/"))
+```
+
+```sh
+npm install realtimefetch
+```
+
+```js
+import { RealtimeFetch } from 'realtimefetch';
+
+console.log(await new RealtimeFetch().markdown('https://quotes.toscrape.com/js/'));
+```
+
 Request options, response fields and error codes are in the
 [API reference](https://realtimefetch.com/docs#scrape). Runnable versions in curl, Node and Python
-are in [`examples/`](examples).
+with no package to install are in [`examples/`](examples).
 
 ---
 

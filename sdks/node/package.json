@@ -13,7 +13,7 @@
     }
   },
   "bin": {
-    "realtimefetch": "./src/cli.js"
+    "realtimefetch": "src/cli.js"
   },
   "files": [
     "src"
