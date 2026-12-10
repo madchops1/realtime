@@ -6,7 +6,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 DEFAULT_API_URL = "https://api.realtimefetch.com"
 

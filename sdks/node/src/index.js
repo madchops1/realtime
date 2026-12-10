@@ -1,6 +1,6 @@
 // The Realtime Fetch client. No dependencies; uses the fetch built into Node 18+.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 
 const DEFAULT_API_URL = 'https://api.realtimefetch.com';
 

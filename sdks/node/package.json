@@ -1,6 +1,6 @@
 {
   "name": "realtimefetch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Node client for Realtime Fetch: get the live contents of any public web page as clean markdown.",
   "license": "MIT",
   "type": "module",
