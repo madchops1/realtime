@@ -48,11 +48,16 @@
 
 **Paste a link. Your AI reads the page.**
 
-Realtime Fetch gives Claude, ChatGPT, Cursor and other AI tools the live contents of any public web page. AI tools answer questions about web pages from memory, from a stale index, or not at all. Realtime Fetch reads the page at the moment you ask and hands your AI the main content as clean markdown, with menus and other page chrome stripped. Pages that build their content with JavaScript are rendered in a real browser first.
+Realtime Fetch gives Claude, ChatGPT, Cursor and other AI tools the live contents of any public web page, and of the pages you are signed in to. AI tools answer questions about web pages from memory, from a stale index, or not at all. Realtime Fetch reads the page at the moment you ask and hands your AI the main content as clean markdown, with menus and other page chrome stripped. Pages that build their content with JavaScript are rendered in a real browser first.
 
-You can use Realtime Fetch three ways. This repo holds the code for all three.
+**Pages behind a login are built in.** Your orders, your saved listings, a members' forum: they are
+read in your own browser, in the session you already have, with your approval for each site. No
+password, cookie or page is sent to us. See [Read pages behind a login](#read-pages-behind-a-login).
+
+You can use Realtime Fetch four ways. This repo holds the code for all four.
 
 - **[The plugin](#install-the-plugin).** One install per AI tool, one account for all of them. Sign in through your browser, with no API key to copy.
+- **[The browser extension](#read-pages-behind-a-login).** Adds the pages you are signed in to, read in your own browser.
 - **[The API](#use-the-api).** For your own code: `POST /v1/scrape` with a URL, get JSON back.
 - **[Self-hosting](#self-hosting).** Run the scraper from `apps/api` on your own machine or infrastructure.
 

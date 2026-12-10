@@ -1,6 +1,6 @@
 ---
 name: realtime
-description: Read a live web page with the Realtime Fetch scrape tool. Use whenever the user's message contains a link to a web page, when an answer depends on what a specific URL says right now, when a page builds its content with JavaScript, or when another fetch came back empty, blocked or out of date.
+description: Read a live web page with the Realtime Fetch scrape tool. Use whenever the user's message contains a link to a web page, when an answer depends on what a specific URL says right now, when a page builds its content with JavaScript, when another fetch came back empty, blocked or out of date, or when the user asks for a page behind their login (orders, saved items, a members' area).
 ---
 
 # Reading pages with Realtime Fetch

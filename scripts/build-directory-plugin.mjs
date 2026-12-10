@@ -20,6 +20,8 @@ cpSync(join(src, 'LICENSE'), join(out, 'LICENSE'));
 cpSync(join(src, '.claude-plugin/icon.png'), join(out, '.claude-plugin/icon.png'));
 
 const manifest = JSON.parse(readFileSync(join(src, '.claude-plugin/plugin.json'), 'utf8'));
+// Reading signed-in pages needs the local helper, a script file, which this copy cannot carry.
+manifest.description = manifest.description.replace(' With the Realtime Fetch browser extension, pages behind your login are read in your own browser.', '');
 writeFileSync(join(out, '.claude-plugin/plugin.json'), JSON.stringify(manifest, null, 2) + '\n');
 
 writeFileSync(

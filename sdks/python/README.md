@@ -4,6 +4,9 @@ Get the live contents of any public web page as clean markdown, from Python.
 This is the official client for the [Realtime Fetch](https://realtimefetch.com) API.
 It has no dependencies and works on Python 3.8 and later.
 
+This client reads public pages. Pages behind your login are read in your own browser by the
+[Realtime Fetch browser extension](https://realtimefetch.com/docs#signed-in), from your AI tool.
+
 ## Install
 
 ```

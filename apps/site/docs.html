@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Documentation — Realtime Fetch</title>
-<meta name="description" content="Install Realtime Fetch in Claude Code, Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and Windsurf, plus the HTTP API reference.">
+<meta name="description" content="Install Realtime Fetch in Claude Code, Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and Windsurf, read pages behind your login with the browser extension, plus the HTTP API reference.">
 <link rel="canonical" href="https://realtimefetch.com/docs">
 <meta name="theme-color" content="#1b3bff">
 <meta property="og:title" content="Documentation — Realtime Fetch">
-<meta property="og:description" content="Install Realtime Fetch in Claude Code, Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and Windsurf, plus the HTTP API reference.">
+<meta property="og:description" content="Install Realtime Fetch in Claude Code, Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and Windsurf, read pages behind your login with the browser extension, plus the HTTP API reference.">
 <meta property="og:type" content="website">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/styles.css">
@@ -65,7 +65,7 @@
 
   <article class="prose">
     <h1>Documentation</h1>
-    <p class="lead">Realtime Fetch lets your AI tools read live web pages. Install it in the tool you use, or call the HTTP API from your own code. Both use the same account.</p>
+    <p class="lead">Realtime Fetch lets your AI tools read live web pages: public ones from our servers, and <a href="#signed-in">the ones behind your login</a> in your own browser. Install it in the tool you use, or call the HTTP API from your own code. Everything uses the same account.</p>
 
     <h2 id="install">Install</h2>
     <p>Every install uses the same account. Choose <em>Sign up</em> and sign in with Google or GitHub: your first 100 scrapes are free and need no card. Your API key is shown once, right after you sign up. It starts with <code>rt_live_</code>; if you miss it, rotate the key on the <a href="/account">account page</a> to get a new one.</p>
@@ -366,7 +366,7 @@ npx realtimefetch https://example.com   # with Node</code></pre></div>
     <div class="table-wrap"><table>
       <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead>
       <tbody>
-        <tr><th scope="row"><code>url</code></th><td>string</td><td>required</td><td>Absolute <code>http</code> or <code>https</code> URL of a public page.</td></tr>
+        <tr><th scope="row"><code>url</code></th><td>string</td><td>required</td><td>Absolute <code>http</code> or <code>https</code> URL of a public page. For a page behind a login, see <a href="#signed-in">Pages behind a login</a>.</td></tr>
         <tr><th scope="row"><code>formats</code></th><td>string[]</td><td><code>["markdown"]</code></td><td>Which representations to return. Any of <code>markdown</code>, <code>html</code> (cleaned HTML the markdown was made from), <code>rawHtml</code> (the page as fetched) and <code>links</code>. At least one.</td></tr>
         <tr><th scope="row"><code>render</code></th><td>string</td><td><code>"auto"</code></td><td><code>auto</code> tries plain HTTP first and uses a browser if the page comes back empty. <code>always</code> forces the browser. <code>never</code> skips it.</td></tr>
         <tr><th scope="row"><code>onlyMainContent</code></th><td>boolean</td><td><code>true</code></td><td>Strip navigation, footers and other page chrome. Set <code>false</code> to get the whole page.</td></tr>
@@ -505,7 +505,7 @@ npx realtimefetch https://example.com   # with Node</code></pre></div>
       </tbody>
     </table></div>
     <p>To raise the per-minute or monthly limit, email <a href="mailto:support@realtimefetch.com">support@realtimefetch.com</a>.</p>
-    <p>Only public pages can be fetched. Use of the service is subject to the <a href="/acceptable-use">acceptable use policy</a>.</p>
+    <p>Our servers fetch only public pages. Pages behind a login are read in your own browser, with the <a href="#signed-in">extension</a>. Use of the service is subject to the <a href="/acceptable-use">acceptable use policy</a>.</p>
   </article>
 </div>
 </main>

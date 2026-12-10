@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Realtime Fetch — the plugin that lets your AI read live web pages</title>
-<meta name="description" content="Paste a link and your AI reads the page. Realtime Fetch is a plugin for Claude, ChatGPT, Cursor, VS Code, Codex and Gemini CLI that fetches any public URL as clean markdown. $0.01 per page.">
+<meta name="description" content="Paste a link and your AI reads the page. Realtime Fetch is a plugin for Claude, ChatGPT, Cursor, VS Code, Codex and Gemini CLI that reads any public URL, and the pages you are signed in to, as clean markdown. $0.01 per page.">
 <link rel="canonical" href="https://realtimefetch.com/">
 <meta name="theme-color" content="#1b3bff">
 <meta property="og:title" content="Realtime Fetch — the plugin that lets your AI read live web pages">
-<meta property="og:description" content="Paste a link and your AI reads the page. Realtime Fetch is a plugin for Claude, ChatGPT, Cursor, VS Code, Codex and Gemini CLI that fetches any public URL as clean markdown. $0.01 per page.">
+<meta property="og:description" content="Paste a link and your AI reads the page. Realtime Fetch is a plugin for Claude, ChatGPT, Cursor, VS Code, Codex and Gemini CLI that reads any public URL, and the pages you are signed in to, as clean markdown. $0.01 per page.">
 <meta property="og:type" content="website">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -39,7 +39,7 @@
   <div class="wrap hero-body">
     <p class="pill"><span class="live-dot" aria-hidden="true"></span>A plugin for your AI tools</p>
     <h1>Paste a link. <em>Your AI reads the page.</em></h1>
-    <p class="lead">Realtime Fetch gives Claude, ChatGPT, Cursor and the rest the live contents of any public web page, as clean markdown. Install it once and stop copying pages into prompts.</p>
+    <p class="lead">Realtime Fetch gives Claude, ChatGPT, Cursor and the rest the live contents of any public web page, as clean markdown. Pages behind a login are <a href="#signed-in">read in your own browser</a>, built in. Install it once and stop copying pages into prompts.</p>
     <div class="btn-row">
       <a class="btn btn-primary" href="/account?signup=1">Start free</a>
       <div class="connect" data-connect>
@@ -84,7 +84,7 @@
 
 <section class="rule" id="install">
   <div class="wrap">
-    <div class="marker-strip"><p class="marker"><i>01</i><em>/ 06</em><span>Install</span></p><p class="readout">one account · every tool</p></div>
+    <div class="marker-strip"><p class="marker"><i>01</i><em>/ 07</em><span>Install</span></p><p class="readout">one account · every tool</p></div>
     <div class="section-body">
       <div class="section-head">
         <h2>Install it <span class="accent">where you already work.</span></h2>
@@ -189,7 +189,7 @@
 
 <section class="rule" id="how-it-works">
   <div class="wrap">
-    <div class="marker-strip"><p class="marker"><i>02</i><em>/ 06</em><span>How it works</span></p><p class="readout">link → page → answer</p></div>
+    <div class="marker-strip"><p class="marker"><i>02</i><em>/ 07</em><span>How it works</span></p><p class="readout">link → page → answer</p></div>
     <div class="section-body">
       <div class="section-head">
         <h2>Your AI stops guessing <span class="accent">what a page says.</span></h2>
@@ -229,9 +229,51 @@
   </div>
 </section>
 
+<section class="rule" id="signed-in">
+  <div class="wrap">
+    <div class="marker-strip"><p class="marker"><i>03</i><em>/ 07</em><span>Signed-in pages</span></p><p class="readout">your browser · your session</p></div>
+    <div class="section-body">
+      <div class="section-head">
+        <h2>Behind a login? <span class="accent">It reads that too.</span></h2>
+        <p>Most of what you want your AI to read is not public: your orders, your saved listings, a members' forum, an internal dashboard. Realtime Fetch reads those in your own browser, in the session you already have. Nothing extra to buy or wire up.</p>
+      </div>
+      <div class="pipeline">
+        <article class="stage">
+          <div class="stage-top"><span class="stage-n" aria-hidden="true">01</span><span class="stage-when">Your browser</span></div>
+          <h3>Read as you</h3>
+          <p>The page opens in a background tab in your own browser, where you are already signed in, and is closed again once it has been read.</p>
+          <dl class="spec">
+            <div><dt>passwords and cookies</dt><dd>never shared</dd></div>
+            <div><dt>works in</dt><dd>Chrome, Edge, Brave</dd></div>
+          </dl>
+        </article>
+        <article class="stage">
+          <div class="stage-top"><span class="stage-n" aria-hidden="true">02</span><span class="stage-when">You</span></div>
+          <h3>You approve each site</h3>
+          <p>The first time a site comes up, you are asked to allow it. Remove it whenever you like. Email, banking and health sites are blocked.</p>
+          <dl class="spec">
+            <div><dt>consent</dt><dd>once per site</dd></div>
+            <div><dt>access</dt><dd>read-only</dd></div>
+          </dl>
+        </article>
+        <article class="stage">
+          <div class="stage-top"><span class="stage-n" aria-hidden="true">03</span><span class="stage-when">Your computer</span></div>
+          <h3>The page stays with you</h3>
+          <p>It is turned into markdown on your computer and handed to your AI tool. We are told only that a page was read, so it can be counted.</p>
+          <dl class="spec">
+            <div><dt>sent to us</dt><dd>a count, not the page</dd></div>
+            <div><dt>price</dt><dd>one scrape per page</dd></div>
+          </dl>
+        </article>
+      </div>
+      <p class="output-strip"><b>→ ask for</b> your orders, your saved listings, a members' forum thread, a private wiki page, a dashboard <span class="chip">any page you can see</span> <a href="/docs#signed-in">Set it up</a></p>
+    </div>
+  </div>
+</section>
+
 <section class="rule" id="examples">
   <div class="wrap">
-    <div class="marker-strip"><p class="marker"><i>03</i><em>/ 06</em><span>Examples</span></p><p class="readout">44 s · unmute for narration</p></div>
+    <div class="marker-strip"><p class="marker"><i>04</i><em>/ 07</em><span>Examples</span></p><p class="readout">44 s · unmute for narration</p></div>
     <div class="section-body">
       <div class="section-head">
         <h2>Ask about right now. <span class="accent">Get today's answer.</span></h2>
@@ -283,7 +325,7 @@
 
 <section class="rule" id="api">
   <div class="wrap">
-    <div class="marker-strip"><p class="marker"><i>04</i><em>/ 06</em><span>API</span></p><p class="readout">POST /v1/scrape</p></div>
+    <div class="marker-strip"><p class="marker"><i>05</i><em>/ 07</em><span>API</span></p><p class="readout">POST /v1/scrape</p></div>
     <div class="section-body">
       <div class="section-head">
         <h2>Building something? <span class="accent">Call it from code.</span></h2>
@@ -337,7 +379,7 @@ print(res.json()[<span class="tk-s">"data"</span>][<span class="tk-s">"markdown"
 
 <section class="rule" id="pricing">
   <div class="wrap">
-    <div class="marker-strip"><p class="marker"><i>05</i><em>/ 06</em><span>Pricing</span></p><p class="readout">one plan · usd · billed monthly</p></div>
+    <div class="marker-strip"><p class="marker"><i>06</i><em>/ 07</em><span>Pricing</span></p><p class="readout">one plan · usd · billed monthly</p></div>
     <div class="section-body">
       <div class="section-head">
         <h2>One plan. <span class="accent">Pay per scrape.</span></h2>
@@ -365,6 +407,7 @@ print(res.json()[<span class="tk-s">"data"</span>][<span class="tk-s">"markdown"
               <tr class="free"><th scope="row">Target answered 400 or above</th><td>Free</td></tr>
               <tr class="free"><th scope="row">Cached repeat</th><td>Free</td></tr>
               <tr class="free"><th scope="row">Page needed a real browser</th><td>No extra</td></tr>
+              <tr class="charged"><th scope="row">Page read in your own browser, signed in</th><td>$0.01</td></tr>
             </tbody>
           </table>
           <p class="ledger-note">No card is needed for the first 100 scrapes; add one when they run out. Billed monthly in arrears through Stripe; cancel any time from the billing portal. Default limits are 120 requests per minute (20 before a card is added) and 50,000 scrapes per month per key. Email support to raise them.</p>
@@ -376,7 +419,7 @@ print(res.json()[<span class="tk-s">"data"</span>][<span class="tk-s">"markdown"
 
 <section class="rule" id="faq">
   <div class="wrap">
-    <div class="marker-strip"><p class="marker"><i>06</i><em>/ 06</em><span>FAQ</span></p><p class="readout">12 answers</p></div>
+    <div class="marker-strip"><p class="marker"><i>07</i><em>/ 07</em><span>FAQ</span></p><p class="readout">12 answers</p></div>
     <div class="section-body faq-grid">
       <div class="section-head left">
         <h2>Questions, <span class="accent">answered plainly.</span></h2>
@@ -440,7 +483,7 @@ print(res.json()[<span class="tk-s">"data"</span>][<span class="tk-s">"markdown"
   <canvas class="field-canvas" data-field="band" aria-hidden="true"></canvas>
   <div class="wrap">
     <h2>Give your AI <em>the current page.</em></h2>
-    <p>Sign up free, install the plugin in your tool, and paste your first link in a couple of minutes.</p>
+    <p>Sign up free, install the plugin in your tool, and paste your first link in a couple of minutes. Public pages and the ones behind your login.</p>
     <div class="btn-row">
       <a class="btn btn-primary" href="/account?signup=1">Start free <span class="arrow" aria-hidden="true">→</span></a>
       <a class="btn btn-secondary" href="#install">Install the plugin</a>

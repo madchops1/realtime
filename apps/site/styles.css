@@ -190,6 +190,7 @@ p.wrap.error-text { padding-block: 0.8rem; margin: 0 auto; background: var(--bad
 .hero h1 em { font-style: normal; color: var(--live); }
 @media (min-width: 760px) { .hero h1 { max-width: 20ch; } .hero h1 em { display: block; } }
 .hero .lead { max-width: 34rem; font-size: clamp(1.05rem, 1.6vw, 1.2rem); line-height: 1.55; color: rgba(255, 255, 255, 0.88); margin-bottom: 2rem; }
+.hero .lead a { color: inherit; text-decoration-color: var(--live); }
 .hero .btn-row { justify-content: center; }
 .hero .error-text { color: #fff; background: rgba(192, 38, 28, 0.85); display: inline-block; padding: 0.5rem 0.8rem; border-radius: 8px; }
 .hero-note { font: 400 0.76rem/1.5 var(--mono); letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.75); margin: 1.5rem auto 0; }
