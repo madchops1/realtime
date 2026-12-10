@@ -438,7 +438,10 @@ async function startSignIn() {
 }
 
 function saveTokens(clientId, tokens) {
+  const permit = savedPermit();
   saveAccount({
+    // A count that was taken and not yet used stays with the account across a new sign-in.
+    ...(permit ? { permit } : {}),
     clientId,
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token,
@@ -460,7 +463,7 @@ async function refresh() {
   // Refresh tokens are single-use. Another helper on this computer may have used it a moment ago.
   const latest = savedAccount();
   if (latest?.refreshToken && latest.refreshToken !== account.refreshToken) return latest.accessToken;
-  saveAccount({ clientId: account.clientId });
+  saveAccount({ clientId: account.clientId, ...(latest?.permit ? { permit: latest.permit } : {}) });
   return undefined;
 }
 
