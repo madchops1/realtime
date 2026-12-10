@@ -62,6 +62,12 @@ and `REALTIME_API_KEY` from the same environment and reports each page read to y
 (`POST /v1/local-read`, empty body). A server without accounts counts nothing. See
 [apps/extension](apps/extension/README.md).
 
+The extension ships with the hosted service's public key and reads a page only with a permit signed
+by that service. With your own server, load the extension from this repo and set `PERMIT_KEY` in
+`apps/extension/permit-key.js` to `null`, which turns the check off. To keep the check, set
+`LOCAL_READ_SIGNING_KEY` on your server to an EC P-256 private key (PEM) and put its public key, as
+a JWK, in that file.
+
 MCP clients connect to `http://127.0.0.1:3040/mcp`. See the [README](README.md#install-the-plugin)
 for the per-tool configuration and replace the hosted URL with yours. Browser sign-in is not
 available, so use the [API key form](README.md#use-your-api-key-instead) of each one.

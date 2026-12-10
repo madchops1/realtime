@@ -245,11 +245,12 @@ export REALTIME_HOOK_MAX_CHARS=20000  # characters of each page added to context
         <tr><th scope="row"><code>RATE_LIMITED</code></th><td>60 pages on that site were read in the last hour.</td></tr>
         <tr><th scope="row"><code>NOT_READABLE</code></th><td>The page moved to a different site, often a sign-in page on another address. Sign in to the site in your browser and ask again.</td></tr>
         <tr><th scope="row"><code>SIGN_IN_NEEDED</code></th><td>The helper is not signed in to Realtime Fetch. Open the link in the result, sign in and choose <strong>Allow</strong>.</td></tr>
+        <tr><th scope="row"><code>PERMIT_NEEDED</code>, <code>PERMIT_INVALID</code></th><td>The extension was not given a valid permit for the page, so it did not read it. Update the Realtime Fetch plugin and the extension, then ask again.</td></tr>
         <tr><th scope="row"><code>METER_UNREACHABLE</code></th><td>Realtime Fetch could not be reached to count the page, so it was not delivered. Try again shortly.</td></tr>
       </tbody>
     </table></div>
     <h3 id="signed-in-billing">How it is counted</h3>
-    <p>Each page delivered counts as one scrape on your account: out of your free scrapes first, then at the usual price. The same <a href="#errors">account errors</a> apply, such as <code>TRIAL_ENDED</code>. To count a page, the helper sends Realtime Fetch an empty request that says a page was read. It does not say which page or what was on it. A page that fails to load, or that turns out to be a sign-in page, is not counted.</p>
+    <p>Each page delivered counts as one scrape on your account: out of your free scrapes first, then at the usual price. The same <a href="#errors">account errors</a> apply, such as <code>TRIAL_ENDED</code>. To count a page, the helper sends Realtime Fetch an empty request before the page is opened. It does not say which page, and the page itself is never sent. Realtime Fetch answers with a signed permit for one page, and the extension reads nothing without one. A page that fails to load, is refused, or turns out to be a sign-in page does not use up its permit: the count is kept for up to a week and pays for the next page you read.</p>
     <p>The site's own terms still apply to you: some sites do not allow automated reading even of your own account, so use it for the occasional page you would otherwise copy and paste. Use it only with your own accounts; see the <a href="/acceptable-use">acceptable use policy</a>.</p>
 
     <h2 id="quickstart">API quickstart</h2>

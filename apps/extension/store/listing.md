@@ -33,7 +33,7 @@ What it does not do
 
 What you need
 • The Realtime Fetch plugin for Claude Code, or another AI tool that can run a local MCP server. The plugin starts a small helper program on your computer that the extension talks to. Setup: https://realtimefetch.com/docs#signed-in
-• A Realtime Fetch account. Each page delivered counts as one scrape (your first 100 are free, then $0.01 each). To count it, the helper tells Realtime Fetch only that a page was read, not which page.
+• A Realtime Fetch account. Each page delivered counts as one scrape (your first 100 are free, then $0.01 each). To count it, the helper tells Realtime Fetch only that a page is being read, not which page.
 
 The extension and the helper are open source: https://github.com/madchops1/realtime
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { generateKeyPairSync, verify } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, it } from 'node:test';
@@ -22,6 +23,9 @@ let usage: UsageEvent[];
 let stripeCalls: Array<{ op: string; args: unknown }>;
 let sessionStatus: 'open' | 'complete';
 const realFetch = globalThis.fetch;
+const permitKeys = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const permitPem = permitKeys.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
+const baseSecrets = { stripeSecretKey: 'sk_test', stripeWebhookSecret: 'whsec', stripePriceId: 'price_1' };
 
 const fakeStripe = {
   checkout: {
@@ -96,7 +100,7 @@ beforeEach(() => {
   setStoreForTest(store);
   setStripeForTest(fakeStripe);
   setUsageSinkForTest(async (event) => void usage.push(event));
-  setSecretsForTest({ stripeSecretKey: 'sk_test', stripeWebhookSecret: 'whsec', stripePriceId: 'price_1' });
+  setSecretsForTest({ ...baseSecrets, localReadSigningKey: permitPem });
   globalThis.fetch = realFetch;
 });
 
@@ -202,11 +206,30 @@ describe('authenticated scraping', () => {
     const key = await signUp();
     const res = await app.inject({ method: 'POST', url: '/v1/local-read', headers: { authorization: `Bearer ${key}` }, payload: {} });
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(res.json().data, { counted: true, free: false });
+    const { permit, ...data } = res.json().data;
+    assert.deepEqual(data, { counted: true, free: false });
     assert.equal(usage.length, 1);
     assert.equal(usage[0].customerId, 'cus_1');
     assert.equal(await store.getUsage('cus_1', currentPeriod()), 1);
     assert.equal((await app.inject({ method: 'POST', url: '/v1/local-read', payload: {} })).statusCode, 401);
+
+    // The permit is signed, good for a week, and says nothing about the account or the page.
+    const [payload, signature] = permit.split('.');
+    assert.ok(verify('sha256', Buffer.from(payload), { key: permitKeys.publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')));
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    assert.deepEqual(Object.keys(claims).sort(), ['exp', 'id', 'v']);
+    const lifetime = claims.exp - Date.now() / 1000;
+    assert.ok(lifetime > 167 * 3600 && lifetime <= 168 * 3600, String(lifetime));
+  });
+
+  it('does not count a read it cannot give a permit for', async () => {
+    setSecretsForTest(baseSecrets);
+    const key = await signUp();
+    const res = await app.inject({ method: 'POST', url: '/v1/local-read', headers: { authorization: `Bearer ${key}` }, payload: {} });
+    assert.equal(res.statusCode, 503);
+    assert.equal(res.json().error.code, 'PERMITS_UNAVAILABLE');
+    assert.equal(usage.length, 0);
+    assert.equal(await store.getUsage('cus_1', currentPeriod()), 0);
   });
 
   it('enforces the per-minute rate limit and the monthly limit', async () => {
@@ -294,7 +317,8 @@ describe('free trial', () => {
     const key = await trialAccount(1);
     const local = () => app.inject({ method: 'POST', url: '/v1/local-read', headers: { authorization: `Bearer ${key}` }, payload: {} });
     const first = await local();
-    assert.deepEqual(first.json().data, { counted: true, free: true });
+    assert.equal(first.json().data.free, true);
+    assert.equal(typeof first.json().data.permit, 'string');
     const ended = await local();
     assert.equal(ended.statusCode, 402);
     assert.equal(ended.json().error.code, 'TRIAL_ENDED');

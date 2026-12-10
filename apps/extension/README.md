@@ -18,9 +18,11 @@ your computer and handed to your AI tool.
   refused unless you unblock one yourself in the settings.
 
 Each page delivered counts as one scrape on your Realtime Fetch account, at the same price as any
-other scrape and out of the same free allowance. To count it, the helper tells Realtime Fetch only
-that a page was read: not which page, and not what it said. A page that fails to load, or that turns
-out to be a sign-in page, is not counted.
+other scrape and out of the same free allowance. To count it, the helper sends Realtime Fetch an
+empty request before the page is opened: not which page, and never what it said. Realtime Fetch
+answers with a signed permit for one page, and the extension reads nothing without one. A page that
+fails to load, is refused, or turns out to be a sign-in page does not use up its permit: the count
+is kept for up to a week and pays for the next page you read.
 
 ## Install
 

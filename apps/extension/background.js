@@ -4,7 +4,9 @@
 // inside the tab, closes the tab and hands the markdown back.
 //
 // What it will not do: read a site the user has not approved, read a site on the blocked list,
-// click, type or submit anything, or read faster than a person would.
+// click, type or submit anything, read faster than a person would, or read a page that has not
+// been counted on the user's Realtime Fetch account (see permit-key.js).
+import { PERMIT_KEY } from './permit-key.js';
 import { blockedCategory, originPattern } from './sites.js';
 
 const HELPER = 'ws://127.0.0.1:47821';
@@ -104,7 +106,7 @@ function read(request) {
   return run;
 }
 
-async function readNow({ url, onlyMainContent, includeLinks }) {
+async function readNow({ url, onlyMainContent, includeLinks, permit: presented }) {
   let target;
   try {
     target = new URL(url);
@@ -127,6 +129,7 @@ async function readNow({ url, onlyMainContent, includeLinks }) {
     if (!(await chrome.permissions.contains({ origins }))) throw fail('NOT_APPROVED', `Reading ${host} was not allowed`);
   }
 
+  const permit = await checkPermit(presented);
   await pace(host);
 
   const tab = await chrome.tabs.create({ url: target.href, active: false });
@@ -149,6 +152,9 @@ async function readNow({ url, onlyMainContent, includeLinks }) {
       throw fail('NOT_READABLE', `The page could not be read. It may have moved to a site other than ${host}, which is not approved`);
     }
     if (!page) throw fail('NOT_READABLE', 'The page returned nothing');
+    // The permit is spent once a real page is handed over. A page that failed, or a sign-in page
+    // shown in place of the one asked for, leaves it good for the next read.
+    if (permit && !page.looksLikeLogin) await spendPermit(permit);
     const readAt = new Date().toISOString();
     remember({ at: readAt, url: page.url });
     return { ...page, readAt };
@@ -191,6 +197,41 @@ async function pace(host) {
 async function remember(entry) {
   const { recent = [] } = await chrome.storage.local.get('recent');
   await chrome.storage.local.set({ recent: [entry, ...recent].slice(0, RECENT_KEPT) });
+}
+
+// ---- Permits: proof that the page was counted ----
+
+const fromBase64Url = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+let permitKey;
+
+/** The permit's id and expiry when it is genuine, unexpired and unused. Undefined when this build needs no permits. */
+async function checkPermit(permit) {
+  if (!PERMIT_KEY) return undefined;
+  if (typeof permit !== 'string' || !permit.includes('.')) {
+    throw fail('PERMIT_NEEDED', 'This page was not counted on a Realtime Fetch account, so it was not read. The Realtime Fetch plugin may need updating');
+  }
+  const [payload, signature] = permit.split('.');
+  let claims;
+  try {
+    permitKey ??= await crypto.subtle.importKey('jwk', PERMIT_KEY, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const genuine = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, permitKey, fromBase64Url(signature), new TextEncoder().encode(payload));
+    if (!genuine) throw new Error('bad signature');
+    claims = JSON.parse(new TextDecoder().decode(fromBase64Url(payload)));
+  } catch {
+    throw fail('PERMIT_INVALID', 'The permit for this page was not issued by Realtime Fetch');
+  }
+  if (typeof claims.id !== 'string' || !(claims.exp * 1000 > Date.now())) throw fail('PERMIT_INVALID', 'The permit for this page has expired');
+  const { spentPermits = {} } = await chrome.storage.local.get('spentPermits');
+  if (spentPermits[claims.id]) throw fail('PERMIT_INVALID', 'The permit for this page has already been used');
+  return { id: claims.id, exp: claims.exp };
+}
+
+async function spendPermit({ id, exp }) {
+  const { spentPermits = {} } = await chrome.storage.local.get('spentPermits');
+  const now = Date.now() / 1000;
+  // Only unexpired ones need remembering: an expired permit is refused anyway.
+  const kept = Object.fromEntries(Object.entries(spentPermits).filter(([, until]) => until > now));
+  await chrome.storage.local.set({ spentPermits: { ...kept, [id]: exp } });
 }
 
 // ---- Asking the user to approve a site ----

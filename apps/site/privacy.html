@@ -58,7 +58,7 @@
   <p>The Realtime Fetch browser extension reads a page in your own browser when your AI tool asks for it, on sites you have allowed. The page is turned into text on your computer and passed to a helper program on the same computer, which hands it to your AI tool.</p>
   <ul>
     <li>We do not receive the page, its address, or any password or cookie of the site. They do not leave your computer through the extension or the helper.</li>
-    <li>To count the page on your account, the helper sends us a request that says one page was read. We record the time and which account it was for, as for any other scrape.</li>
+    <li>To count the page on your account, the helper sends us a request that says one page is being read. We record the time and which account it was for, as for any other scrape, and answer with a signed permit for one page. The permit holds a random number and an expiry date, nothing about you or the page. The extension keeps the numbers of the permits it has used until they expire.</li>
     <li>The extension keeps, in your browser only: the sites you allowed, the sites you unblocked, and the addresses of the last 50 pages it read, which you can clear in its settings. The helper keeps its sign-in to your Realtime Fetch account in a file on your computer.</li>
     <li>What your AI tool does with the page is governed by that tool's provider, not by us.</li>
   </ul>

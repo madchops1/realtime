@@ -63,7 +63,9 @@ function fakeApi() {
       if (api.refuse) return json(api.refuse.status, { success: false, error: api.refuse });
       api.counts.push(token);
       api.bodies.push(body);
-      return json(200, { success: true, data: { counted: api.accounts, free: false } });
+      // With accounts, the count comes with a permit (the signature is not checked by these tests).
+      const permit = `${Buffer.from(JSON.stringify({ v: 1, id: `permit-${api.counts.length}`, exp: Math.floor(Date.now() / 1000) + 86_400 })).toString('base64url')}.c2ln`;
+      return json(200, { success: true, data: { counted: api.accounts, free: false, ...(api.accounts ? { permit } : {}) } });
     }
     json(404, {});
   });
@@ -248,6 +250,8 @@ test('counts each delivered page on the account, and tells the API nothing about
     assert.match(text, /Hello from https:\/\/example\.com\/private/);
     assert.deepEqual(api.counts.slice(before), ['rt_live_key']);
     assert.equal(api.bodies.at(-1), '{}');
+    // The extension is handed the permit that the count came with.
+    assert.equal(JSON.parse(Buffer.from(extension.reads.at(-1).permit.split('.')[0], 'base64url').toString()).id, `permit-${api.counts.length}`);
   } finally {
     keyed.stop();
     api.accounts = false;
@@ -270,17 +274,64 @@ test('withholds the page when the account may not read any more', async () => {
   }
 });
 
-test('does not count a page that failed, or a sign-in page', async () => {
+test('a page that failed, or a sign-in page, leaves its permit for the next page', async () => {
   api.accounts = true;
   extension.close();
   await sleep(100);
-  extension = await connectWhenUp(port, (request) => (request.url.includes('login') ? { ...page(request), looksLikeLogin: true } : { ok: false, code: 'LOAD_FAILED', message: 'no' }));
+  let mode = 'broken';
+  extension = await connectWhenUp(port, (request) =>
+    mode === 'ok' ? page(request) : request.url.includes('login') ? { ...page(request), looksLikeLogin: true } : { ok: false, code: 'LOAD_FAILED', message: 'no' });
   const keyed = startHelper({ ...env, REALTIME_API_KEY: 'rt_live_key' });
   try {
     const before = api.counts.length;
+    // One page is counted up front. Neither of these two reads spends it.
     assert.equal((await keyed.call({ url: 'https://example.com/broken' })).isError, true);
-    assert.match((await keyed.call({ url: 'https://example.com/login' })).content[0].text, /looks like a sign-in page/);
-    assert.equal(api.counts.length, before);
+    const login = (await keyed.call({ url: 'https://example.com/login' })).content[0].text;
+    assert.match(login, /looks like a sign-in page/);
+    assert.match(login, /Not counted/);
+    assert.equal(api.counts.length, before + 1);
+    const saved = JSON.parse(readFileSync(join(dir, 'local.json'), 'utf8')).accounts[api.url].permit;
+    assert.equal(extension.reads.at(-1).permit, saved);
+
+    // The next real page is read with that same permit, and nothing more is counted.
+    mode = 'ok';
+    assert.match((await keyed.call({ url: 'https://example.com/fine' })).content[0].text, /Counted as one scrape/);
+    assert.equal(extension.reads.at(-1).permit, saved);
+    assert.equal(api.counts.length, before + 1);
+    assert.equal(JSON.parse(readFileSync(join(dir, 'local.json'), 'utf8')).accounts[api.url].permit, undefined);
+
+    // The page after that is counted afresh.
+    await keyed.call({ url: 'https://example.com/another' });
+    assert.equal(api.counts.length, before + 2);
+    assert.notEqual(extension.reads.at(-1).permit, saved);
+  } finally {
+    keyed.stop();
+    api.accounts = false;
+    extension.close();
+    await sleep(100);
+    extension = await connectWhenUp(port, page);
+  }
+});
+
+test('gets a new permit when the extension says the saved one is spent', async () => {
+  api.accounts = true;
+  extension.close();
+  await sleep(100);
+  const refused = new Set();
+  extension = await connectWhenUp(port, (request) => {
+    if (refused.size === 0) {
+      refused.add(request.permit);
+      return { ok: false, code: 'PERMIT_INVALID', message: 'The permit for this page has already been used' };
+    }
+    return page(request);
+  });
+  const keyed = startHelper({ ...env, REALTIME_API_KEY: 'rt_live_key' });
+  try {
+    const before = api.counts.length;
+    const result = await keyed.call({ url: 'https://example.com/private' });
+    assert.match(result.content[0].text, /Counted as one scrape/);
+    assert.equal(api.counts.length, before + 2);
+    assert.ok(!refused.has(extension.reads.at(-1).permit));
   } finally {
     keyed.stop();
     api.accounts = false;

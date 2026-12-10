@@ -5,10 +5,13 @@
 // address are never sent to realtimefetch.com, and this helper never sees a password or a cookie
 // of the site being read.
 //
-// Each page delivered is counted as one scrape on the user's Realtime Fetch account. The helper
-// tells the API only that one page was read (POST /v1/local-read with an empty body). It signs in
-// to the account with REALTIME_API_KEY when that is set, and otherwise through the browser, the
-// same way the plugin's scrape tool does (OAuth with PKCE, tokens kept in the state file).
+// Each page delivered is counted as one scrape on the user's Realtime Fetch account. Before a page
+// is read, the helper asks the API to count one page (POST /v1/local-read with an empty body) and
+// gets back a signed permit. The extension reads a page only with a valid, unused permit, so
+// changing this file does not get a page for free. A permit that was not spent, because the page
+// failed or turned out to be a sign-in page, is kept and used for the next page (for a day).
+// The helper signs in to the account with REALTIME_API_KEY when that is set, and otherwise through
+// the browser, the same way the plugin's scrape tool does (OAuth with PKCE, tokens in the state file).
 //
 // How the pieces talk:
 //   AI tool  <- stdio MCP ->  this helper  <- WebSocket on 127.0.0.1 ->  browser extension
@@ -26,7 +29,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const PORT = Number.parseInt(process.env.REALTIME_LOCAL_PORT ?? '', 10) || 47821;
 const STATE_DIR = process.env.REALTIME_LOCAL_DIR || join(homedir(), '.realtimefetch');
 const STATE_FILE = join(STATE_DIR, 'local.json');
@@ -266,7 +269,7 @@ async function readHere(input) {
       if (pending.delete(id)) resolve({ ok: false, code: 'TIMEOUT', message: 'The browser did not answer in time.' });
     }, READ_TIMEOUT_MS);
   });
-  firstExtension().send({ type: 'read', id, url: input.url, onlyMainContent: input.onlyMainContent !== false, includeLinks: input.includeLinks === true });
+  firstExtension().send({ type: 'read', id, url: input.url, onlyMainContent: input.onlyMainContent !== false, includeLinks: input.includeLinks === true, permit: input.permit });
   return result;
 }
 
@@ -481,11 +484,34 @@ async function ensureAccount() {
   if (!signedIn) throw fail('SIGN_IN_NEEDED', `Sign in to Realtime Fetch to read signed-in pages: ${url}`);
 }
 
+/** The time a permit stops being good, in milliseconds, or 0 when it cannot be read. */
+function permitExpiry(permit) {
+  try {
+    return JSON.parse(Buffer.from(String(permit).split('.')[0], 'base64url').toString()).exp * 1000 || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** A permit that was paid for and not spent, if one is saved and still good. */
+function savedPermit() {
+  const permit = savedAccount()?.permit;
+  return permit && permitExpiry(permit) - Date.now() > 60_000 ? permit : undefined;
+}
+
+function savePermit(permit) {
+  const account = savedAccount() ?? {};
+  if (account.permit === permit) return;
+  const { permit: _old, ...rest } = account;
+  saveAccount(permit ? { ...rest, permit } : rest);
+}
+
 /**
- * Counts one delivered page on the account. Throws when the account may not read any more.
- * Returns false when the server keeps no accounts, so there was nothing to count.
+ * Has one page counted on the account and returns the permit to read it with. Throws when the
+ * account may not read any more. `permit` is undefined for a server that issues none, and `counted`
+ * is false for a server that keeps no accounts (both self-hosted cases).
  */
-async function countRead() {
+async function buyPermit() {
   const send = (token) =>
     api('/v1/local-read', { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: '{}' });
   let res = await send(await credential());
@@ -494,7 +520,7 @@ async function countRead() {
     if (again) res = await send(again);
   }
   const body = await res.json().catch(() => ({}));
-  if (res.ok) return body.data?.counted === true;
+  if (res.ok) return { permit: typeof body.data?.permit === 'string' ? body.data.permit : undefined, counted: body.data?.counted === true };
   if (res.status === 401) {
     throw API_KEY || !(await discover())
       ? fail('UNAUTHORIZED', 'REALTIME_API_KEY is missing or not valid for this server')
@@ -517,6 +543,9 @@ const NEXT_STEP = {
   NOT_READABLE: 'The page may have redirected to a different site (often a sign-in page). Ask the user to open it in their browser and sign in, then try once more.',
   LOAD_FAILED: 'Check the URL, then try once more.',
   UNKNOWN_HELPER: 'Tell the user: open the extension settings and choose "Forget helper", then try again.',
+  PERMIT_NEEDED: 'Tell the user to update the Realtime Fetch plugin. With a self-hosted server, the extension has to be loaded with that server\'s key (see SELF_HOST.md).',
+  PERMIT_INVALID: 'Try once more. With a self-hosted server, check that the extension was loaded with that server\'s key (see SELF_HOST.md).',
+  PERMITS_UNAVAILABLE: 'Nothing was counted. Try again later.',
   SIGN_IN_NEEDED: 'Give the user that link. Once they have signed in and chosen Allow, read the page again.',
   METER_UNREACHABLE: 'Each page read this way is counted on the Realtime Fetch account, so it is not delivered while the service cannot be reached. Try again shortly.',
   TRIAL_ENDED: 'Point the user to https://realtimefetch.com/account to add a card.',
@@ -584,12 +613,26 @@ async function callTool(args) {
   const maxChars = Math.min(400_000, Math.max(500, Number.isInteger(args.maxChars) ? args.maxChars : DEFAULT_MAX_CHARS));
   try {
     await ensureAccount();
-    const result = await read({ url: url.href, onlyMainContent: args.onlyMainContent, includeLinks: args.includeLinks });
-    // A page that was read is counted before it is handed over. A sign-in page in place of the page
-    // that was asked for is not what the user wanted, so it is not counted.
-    if (result?.ok && !result.looksLikeLogin) {
-      result.counted = await countRead();
+    const request = { url: url.href, onlyMainContent: args.onlyMainContent, includeLinks: args.includeLinks };
+    // The page is counted first: the permit that comes back is what the extension reads it with.
+    let permit = savedPermit();
+    let counted = Boolean(permit);
+    if (!permit) ({ permit, counted } = await buyPermit());
+    // Saved straight away, so a permit that was paid for is not lost if the read never finishes.
+    savePermit(permit);
+    let result = await read({ ...request, permit });
+    if (result?.code === 'PERMIT_INVALID') {
+      // Another session on this computer spent the saved permit first, or it ran out.
+      savePermit(undefined);
+      ({ permit, counted } = await buyPermit());
+      savePermit(permit);
+      result = await read({ ...request, permit });
     }
+    // The extension spends the permit when it hands over a real page. A page that failed, or a
+    // sign-in page in place of the one asked for, leaves it good, so it is kept for the next page.
+    const delivered = Boolean(result?.ok && !result.looksLikeLogin);
+    savePermit(delivered || result?.code === 'PERMIT_INVALID' ? undefined : permit);
+    if (result?.ok) result.counted = delivered && counted;
     return format(url.href, result, maxChars);
   } catch (err) {
     if (!err.code) throw err;

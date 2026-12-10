@@ -3,6 +3,7 @@
 // Needs Node 22+ for the built-in WebSocket client that stands in for the browser extension.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { generateKeyPairSync, verify } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { createServer } from 'node:net';
@@ -15,6 +16,7 @@ import type { FastifyInstance } from 'fastify';
 import { generateKey } from '../src/accounts.js';
 import { buildApp } from '../src/app.js';
 import { config } from '../src/config.js';
+import { setSecretsForTest } from '../src/secrets.js';
 import { MemoryStore, setStoreForTest } from '../src/store.js';
 import { currentPeriod, setUsageSinkForTest, type UsageEvent } from '../src/usage.js';
 
@@ -26,6 +28,7 @@ let api: string;
 let store: MemoryStore;
 let apiKey: string;
 let usage: UsageEvent[];
+const permitKeys = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -46,6 +49,7 @@ before(async () => {
   config.apiUrl = api;
   store = new MemoryStore();
   setStoreForTest(store);
+  setSecretsForTest({ localReadSigningKey: permitKeys.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string });
   usage = [];
   setUsageSinkForTest(async (event) => void usage.push(event));
   const key = generateKey();
@@ -64,6 +68,7 @@ after(async () => {
   await app.close();
   config.accountsEnabled = false;
   setStoreForTest(undefined);
+  setSecretsForTest(undefined);
   setUsageSinkForTest(undefined);
 });
 
@@ -95,8 +100,14 @@ describe('local helper', () => {
         child.stdin!.write(`${JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'scrape_signed_in', arguments: { url } } })}\n`);
       });
 
-    // The stand-in extension answers every read with a page.
+    // The stand-in extension answers a read with a page, as the real one does, only when the read
+    // comes with a permit this API signed.
     let reads = 0;
+    const genuine = (permit: unknown) => {
+      if (typeof permit !== 'string') return false;
+      const [payload, signature] = permit.split('.');
+      return verify('sha256', Buffer.from(payload), { key: permitKeys.publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature ?? '', 'base64url'));
+    };
     const WS = (globalThis as unknown as { WebSocket: new (url: string, init: object) => any }).WebSocket;
     let ws: any;
     for (let i = 0; i < 50 && !ws; i++) {
@@ -109,7 +120,9 @@ describe('local helper', () => {
             socket.send(JSON.stringify({ type: 'hello', version: 'test' }));
             resolve(socket);
           }
-          if (message.type === 'read') {
+          if (message.type === 'read' && !genuine(message.permit)) {
+            socket.send(JSON.stringify({ type: 'result', id: message.id, ok: false, code: 'PERMIT_NEEDED', message: 'No permit' }));
+          } else if (message.type === 'read') {
             reads++;
             socket.send(JSON.stringify({ type: 'result', id: message.id, ok: true, url: message.url, title: 'Members', markdown: 'Members only. '.repeat(40), readAt: new Date().toISOString(), looksLikeLogin: false }));
           }

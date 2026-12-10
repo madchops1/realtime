@@ -17,6 +17,8 @@ export interface Secrets {
   googleClientSecret?: string;
   githubClientId?: string;
   githubClientSecret?: string;
+  /** EC P-256 private key (PEM) that signs permits for pages read in the customer's own browser; see localRead.ts. */
+  localReadSigningKey?: string;
 }
 
 const PARAMETER_NAMES: Record<string, Exclude<keyof Secrets, 'extra'>> = {
@@ -28,6 +30,7 @@ const PARAMETER_NAMES: Record<string, Exclude<keyof Secrets, 'extra'>> = {
   'google-client-secret': 'googleClientSecret',
   'github-client-id': 'githubClientId',
   'github-client-secret': 'githubClientSecret',
+  'local-read-signing-key': 'localReadSigningKey',
 };
 
 /** Short enough that a newly stored secret is picked up without a redeploy. */
@@ -48,6 +51,7 @@ function fromEnv(): Secrets {
     googleClientSecret: env.GOOGLE_CLIENT_SECRET || undefined,
     githubClientId: env.GITHUB_CLIENT_ID || undefined,
     githubClientSecret: env.GITHUB_CLIENT_SECRET || undefined,
+    localReadSigningKey: env.LOCAL_READ_SIGNING_KEY || undefined,
   };
 }
 

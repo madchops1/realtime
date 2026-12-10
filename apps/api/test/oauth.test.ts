@@ -17,6 +17,8 @@ import { generateKey } from '../src/accounts.js';
 import { buildApp } from '../src/app.js';
 import { config } from '../src/config.js';
 import { isAllowedRedirectUri } from '../src/oauth.js';
+import { generateKeyPairSync } from 'node:crypto';
+import { setSecretsForTest } from '../src/secrets.js';
 import { MemoryStore, setStoreForTest } from '../src/store.js';
 
 const CHATGPT_REDIRECT = 'https://chatgpt.com/connector_platform_oauth_redirect';
@@ -193,6 +195,8 @@ describe('oauth', () => {
   });
 
   it('lets a connected app report a page it read locally', async () => {
+    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    setSecretsForTest({ localReadSigningKey: privateKey.export({ type: 'pkcs8', format: 'pem' }) as string });
     const { tokens } = await connectAndAllow();
     const res = await fetch(`${api}/v1/local-read`, {
       method: 'POST',
@@ -201,6 +205,7 @@ describe('oauth', () => {
     });
     assert.equal(res.status, 200);
     assert.equal((await res.json()).data.counted, true);
+    setSecretsForTest(undefined);
   });
 
   it('refuses a wrong API key and a cancelled request', async () => {

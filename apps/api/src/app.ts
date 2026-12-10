@@ -9,6 +9,7 @@ import { createCheckoutUrl, registerBillingRoutes } from './billing.js';
 import { config } from './config.js';
 import { accountOf, fromOwnPage, identityFor, registerLoginRoutes, siteOrigins } from './login.js';
 import { getExtensions } from './extensions.js';
+import { issuePermit } from './localRead.js';
 import { buildMcpServer } from './mcp.js';
 import {
   accountForAccessToken,
@@ -18,6 +19,7 @@ import {
   registerOAuthRoutes,
   resourceMetadataUrl,
 } from './oauth.js';
+import { getSecrets } from './secrets.js';
 import { scrape, ScrapeError, type ScrapeRequest, type ScrapeResult } from './scrape.js';
 import { getStore, type Account } from './store.js';
 import { currentPeriod, recordBillableScrape, TRIAL_PERIOD } from './usage.js';
@@ -268,12 +270,25 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   });
 
   // A page read in the customer's own browser, through the extension and the local helper. The page
-  // and its address never reach this server: the helper reports only that one page was read, so it
-  // is counted and billed like any other scrape. The checks above (payment, limits, free allowance)
-  // have already run, so reaching this point means the read may be delivered.
-  app.post('/v1/local-read', async (req) => {
+  // and its address never reach this server: the helper asks only for one page to be counted, and
+  // it is billed like any other scrape. The checks above (payment, limits, free allowance) have
+  // already run. The answer carries a signed permit, which the extension requires before it reads
+  // a page, so the count cannot be skipped by changing the helper.
+  app.post('/v1/local-read', async (req, reply) => {
+    const { localReadSigningKey } = await getSecrets();
+    // Never take the count for a read the extension would then refuse.
+    if (req.account && !localReadSigningKey) {
+      return fail(reply, 503, 'PERMITS_UNAVAILABLE', 'Signed-in page reads are not available right now. Nothing was counted.');
+    }
     if (req.account) await recordBillableScrape(req.account, randomUUID(), req.freeScrape);
-    return { success: true, data: { counted: Boolean(req.account), free: Boolean(req.freeScrape) } };
+    return {
+      success: true,
+      data: {
+        counted: Boolean(req.account),
+        free: Boolean(req.freeScrape),
+        ...(localReadSigningKey ? { permit: issuePermit(localReadSigningKey) } : {}),
+      },
+    };
   });
 
   // MCP over Streamable HTTP, stateless: one server + transport per POST.
