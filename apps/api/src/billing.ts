@@ -228,7 +228,7 @@ export function registerBillingRoutes(app: FastifyInstance): void {
           ? { freeScrapes: { granted: account.freeScrapes, used: Math.min(freeUsed, account.freeScrapes) } }
           : {}),
         pricePerScrapeUsd: config.pricePerScrapeUsd,
-        monthlyScrapeLimit: config.monthlyScrapeLimit,
+        monthlyScrapeLimit: account.monthlyScrapeLimit ?? config.monthlyScrapeLimit,
         rateLimitPerMinute: account.status === 'trial' ? config.trialRateLimitPerMinute : config.rateLimitPerMinute,
       },
     };

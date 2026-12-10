@@ -17,6 +17,7 @@
     "setup:stripe": "tsx scripts/stripe-setup.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-cloudwatch": "^3.1188.0",
     "@aws-sdk/client-cost-explorer": "^3.1184.0",
     "@aws-sdk/client-dynamodb": "^3.1184.0",
     "@aws-sdk/client-sqs": "^3.1184.0",

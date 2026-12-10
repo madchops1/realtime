@@ -84,6 +84,11 @@ export async function getSecrets(): Promise<Secrets> {
   return cached.value;
 }
 
+/** Makes the next read fetch the stored values again, for a caller that has just changed one. */
+export function forgetSecrets(): void {
+  cached = undefined;
+}
+
 /** Tests only. */
 export function setSecretsForTest(value: Secrets | undefined): void {
   override = value;

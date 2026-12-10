@@ -192,6 +192,9 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     req.account = account;
     if (!SCRAPING_PATHS.has(path)) return;
 
+    if (account.suspended) {
+      return fail(reply, 403, 'ACCOUNT_SUSPENDED', `This account is suspended. Write to ${config.supportAddress}.`);
+    }
     const onTrial = account.status === 'trial';
     if (account.status !== 'active' && !onTrial) {
       return fail(
@@ -223,12 +226,13 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
       if (path === '/mcp') return;
       return fail(reply, 402, 'TRIAL_ENDED', trialEndedMessage(account));
     }
-    if (usedThisMonth >= config.monthlyScrapeLimit) {
+    const monthlyLimit = account.monthlyScrapeLimit ?? config.monthlyScrapeLimit;
+    if (usedThisMonth >= monthlyLimit) {
       return fail(
         reply,
         429,
         'QUOTA_EXCEEDED',
-        `Monthly limit of ${config.monthlyScrapeLimit} scrapes reached. Contact support to raise it.`,
+        `Monthly limit of ${monthlyLimit} scrapes reached. Contact support to raise it.`,
       );
     }
   });

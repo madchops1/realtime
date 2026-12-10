@@ -26,6 +26,20 @@ export interface Account {
   /** Free scrapes granted when the account began as a trial; they are used before any are billed. */
   freeScrapes?: number;
   createdAt: string;
+  /** Set by the operator: the key is refused until it is cleared. Billing is left as it is. */
+  suspended?: boolean;
+  /** This account's own ceiling on billable scrapes per month, in place of the service-wide one. */
+  monthlyScrapeLimit?: number;
+  /** The operator's private note about the account. Never shown to the customer. */
+  note?: string;
+}
+
+/** What an operator may change on an account. `null` clears a value. */
+export interface AccountPatch {
+  suspended?: boolean;
+  monthlyScrapeLimit?: number | null;
+  freeScrapes?: number;
+  note?: string | null;
 }
 
 export interface Store {
@@ -36,6 +50,8 @@ export interface Store {
   setKey(customerId: string, keyHash: string, keyPrefix: string): Promise<void>;
   /** No-op for an unknown customer. */
   setStatus(customerId: string, status: AccountStatus): Promise<void>;
+  /** Applies an operator's changes and returns the account as it now is. Undefined for an unknown customer. */
+  patchAccount(customerId: string, patch: AccountPatch): Promise<Account | undefined>;
   /** Counts a request in the given minute bucket and returns the new count. */
   hitRateLimit(customerId: string, minute: number): Promise<number>;
   getUsage(customerId: string, period: string): Promise<number>;
@@ -50,6 +66,8 @@ export interface Store {
   listAccounts(): Promise<Account[]>;
   /** Every monthly usage counter. Reads the whole table, like `listAccounts`. */
   listUsage(): Promise<UsageRow[]>;
+  /** Every live OAuth or sign-in record of one kind. Reads the whole table, like `listAccounts`. */
+  listOAuth(kind: OAuthKind): Promise<Array<{ id: string; data: OAuthRecord }>>;
   /** A small operator-settings document, by name. */
   getSetting(name: string): Promise<Record<string, unknown> | undefined>;
   putSetting(name: string, value: Record<string, unknown>): Promise<void>;
@@ -104,6 +122,16 @@ export class MemoryStore implements Store {
     const account = this.accounts.get(customerId);
     if (account) account.status = status;
   }
+  async patchAccount(customerId: string, patch: AccountPatch) {
+    const account = this.accounts.get(customerId);
+    if (!account) return undefined;
+    for (const [field, value] of Object.entries(patch)) {
+      if (value === undefined) continue;
+      if (value === null) delete (account as unknown as Record<string, unknown>)[field];
+      else (account as unknown as Record<string, unknown>)[field] = value;
+    }
+    return { ...account };
+  }
   private bump(key: string, by: number) {
     const next = (this.counters.get(key) ?? 0) + by;
     this.counters.set(key, next);
@@ -140,6 +168,14 @@ export class MemoryStore implements Store {
   }
   async listUsage() {
     return [...this.counters].flatMap(([key, n]) => parseUsageKey(key, n) ?? []);
+  }
+  async listOAuth(kind: OAuthKind) {
+    const out: Array<{ id: string; data: OAuthRecord }> = [];
+    for (const [key, entry] of this.oauth) {
+      if (!key.startsWith(`${kind}#`) || (entry.expiresAt && entry.expiresAt <= nowSeconds())) continue;
+      out.push({ id: key.slice(kind.length + 1), data: { ...entry.data } });
+    }
+    return out;
   }
   readonly settings = new Map<string, Record<string, unknown>>();
   async getSetting(name: string) {
@@ -207,6 +243,39 @@ export class DynamoStore implements Store {
   }
   async setStatus(customerId: string, status: AccountStatus) {
     await this.update(customerId, 'SET #s = :s', { ':s': status }, { '#s': 'status' });
+  }
+  async patchAccount(customerId: string, patch: AccountPatch) {
+    const set: string[] = [];
+    const remove: string[] = [];
+    const names: Record<string, string> = {};
+    const values: Record<string, unknown> = {};
+    Object.entries(patch).forEach(([field, value], i) => {
+      if (value === undefined) return;
+      names[`#f${i}`] = field;
+      if (value === null) remove.push(`#f${i}`);
+      else {
+        set.push(`#f${i} = :v${i}`);
+        values[`:v${i}`] = value;
+      }
+    });
+    if (set.length + remove.length === 0) return this.getAccount(customerId);
+    try {
+      const out = await this.db.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: { pk: `CUST#${customerId}` },
+          UpdateExpression: [set.length ? `SET ${set.join(', ')}` : '', remove.length ? `REMOVE ${remove.join(', ')}` : ''].join(' ').trim(),
+          ExpressionAttributeNames: names,
+          ExpressionAttributeValues: set.length ? values : undefined,
+          ConditionExpression: 'attribute_exists(pk)',
+          ReturnValues: 'ALL_NEW',
+        }),
+      );
+      return toAccount(out.Attributes);
+    } catch (err) {
+      if (err instanceof ConditionalCheckFailedException) return undefined;
+      throw err;
+    }
   }
   private async update(
     customerId: string,
@@ -296,6 +365,13 @@ export class DynamoStore implements Store {
   }
   async listUsage() {
     return (await this.scanPrefix('USAGE#')).flatMap((item) => parseUsageKey(String(item.pk), Number(item.n ?? 0)) ?? []);
+  }
+  async listOAuth(kind: OAuthKind) {
+    const prefix = `OAUTH#${kind}#`;
+    return (await this.scanPrefix(prefix)).flatMap((item) => {
+      const data = liveOAuth(item);
+      return data ? [{ id: String(item.pk).slice(prefix.length), data }] : [];
+    });
   }
   async getSetting(name: string) {
     const out = await this.db.send(
