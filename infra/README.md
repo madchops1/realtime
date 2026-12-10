@@ -27,7 +27,9 @@
 Everything realtimefetch.com runs on, in one CloudFormation stack (`RealtimeFetch`, us-east-1). You
 do not need any of this to [self-host](../SELF_HOST.md) the scraper.
 
-- `api.realtimefetch.com` → CloudFront → Lambda Function URL → the API in `apps/api`
+- `api.realtimefetch.com` → CloudFront → Lambda Function URL → the API in `apps/api`. The Function URL
+  only answers requests signed by the distribution, so the API cannot be reached around CloudFront.
+  A small Lambda@Edge function (`api-edge.cjs`) prepares each request for signing.
 - DynamoDB table: accounts (API keys are stored as SHA-256 hashes), rate-limit buckets, monthly usage,
   and OAuth clients, codes and tokens (hashed; codes and tokens expire through the table's TTL)
 - SQS queue → Lambda → Stripe Billing Meter events (one per billable scrape, de-duplicated by id)

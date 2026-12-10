@@ -1,6 +1,6 @@
 // Everything Realtime Fetch runs on, in one stack: the scraping API (Lambda behind CloudFront),
 // accounts and usage (DynamoDB), billing hand-off (SQS -> Lambda -> Stripe) and the static site.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as cdk from 'aws-cdk-lib';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
@@ -159,7 +159,17 @@ class RealtimeFetchStack extends cdk.Stack {
 
     // ---------- API edge: api.realtimefetch.com ----------
     // A Function URL rather than API Gateway, whose 30 second cap is too short for protected pages.
-    const apiUrl = api.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
+    // The URL only answers requests signed by the distribution below, so nothing reaches the function
+    // (or uses up its concurrency) without going through CloudFront.
+    const apiUrl = api.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.AWS_IAM });
+    // Signing takes over the Authorization header and needs a hash of the body that CloudFront does
+    // not compute. This runs just before signing and takes care of both; see the file's own notes.
+    const apiEdge = new cloudfront.experimental.EdgeFunction(this, 'ApiEdge', {
+      runtime: lambda.Runtime.NODEJS_22_X,
+      handler: 'index.handler',
+      code: lambda.Code.fromInline(readFileSync(path('./api-edge.cjs'), 'utf8')),
+      description: 'Realtime Fetch API edge: prepares requests for the signed Function URL',
+    });
     // Lambda Function URLs rename WWW-Authenticate to x-amzn-remapped-www-authenticate, and edge
     // functions do not run on 4xx responses. MCP clients read the real header on a 401 to find the
     // OAuth sign-in, so CloudFront adds it to every /mcp response (clients ignore it on a 200).
@@ -176,11 +186,18 @@ class RealtimeFetchStack extends cdk.Stack {
       },
     });
     const apiBehavior = {
-      origin: new origins.FunctionUrlOrigin(apiUrl, { readTimeout: cdk.Duration.seconds(60) }),
+      origin: origins.FunctionUrlOrigin.withOriginAccessControl(apiUrl, { readTimeout: cdk.Duration.seconds(60) }),
       allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
       viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
       cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
       originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+      edgeLambdas: [
+        {
+          eventType: cloudfront.LambdaEdgeEventType.ORIGIN_REQUEST,
+          functionVersion: apiEdge.currentVersion,
+          includeBody: true,
+        },
+      ],
     };
     const apiDistribution = new cloudfront.Distribution(this, 'ApiDistribution', {
       comment: 'Realtime Fetch API',
