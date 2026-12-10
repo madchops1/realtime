@@ -367,7 +367,7 @@
     (me.providers || []).forEach(function (provider) {
       var link = document.querySelector('[data-provider="' + provider + '"]');
       if (!link) return;
-      link.href = API + '/auth/' + provider + '/start?next=account';
+      link.href = API + '/auth/' + provider + '/start?next=account' + RTF.sourceQuery();
       link.hidden = false;
       $('sso').hidden = false;
     });

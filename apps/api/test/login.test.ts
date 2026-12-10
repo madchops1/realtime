@@ -416,3 +416,54 @@ describe('connecting an app while signed in', () => {
     assert.equal((await submit(query, { cookie, origin: API })).statusCode, 401);
   });
 });
+
+describe('where a signup came from', () => {
+  const TAGS = '?next=account&utm_source=YouTube&utm_medium=social&utm_campaign=daily&utm_content=2026-12-10-1&ref=www.youtube.com';
+  const trial = (cookie: string) =>
+    app.inject({ method: 'POST', url: '/v1/billing/trial', headers: { cookie, origin: SITE }, payload: {} });
+  const identity = async (id = 'google:1001') => (await store.getOAuth('IDENT', id)) as Record<string, unknown>;
+
+  it('keeps the link a person arrived by on their sign-in and on the account it opens', async () => {
+    const { cookie } = await signIn('google', TAGS);
+    const expected = {
+      entry: 'site',
+      source: 'youtube',
+      medium: 'social',
+      campaign: 'daily',
+      content: '2026-12-10-1',
+      referrer: 'www.youtube.com',
+    };
+    assert.deepEqual((await identity()).source, expected);
+    await trial(cookie);
+    assert.deepEqual((await store.getAccount('cus_trial'))?.source, expected);
+  });
+
+  it('keeps the first one: a later sign-in by another link changes nothing', async () => {
+    await signIn('google', TAGS);
+    await signIn('google', '?utm_source=reddit');
+    assert.equal(((await identity()).source as { source: string }).source, 'youtube');
+  });
+
+  it('drops anything that is not a short plain token', async () => {
+    const long = 'a'.repeat(65);
+    await signIn('google', `?utm_source=${encodeURIComponent('<script>')}&utm_campaign=${long}&utm_content=ok&utm_medium=a&utm_medium=b`);
+    assert.deepEqual((await identity()).source, { entry: 'site', content: 'ok' });
+  });
+
+  it('records a sign-in with no link as coming from the site', async () => {
+    const { cookie } = await signIn('github');
+    await trial(cookie);
+    assert.deepEqual((await store.getAccount('cus_trial'))?.source, { entry: 'site' });
+  });
+
+  it('records a sign-in begun while connecting an AI tool as coming from the tool', async () => {
+    await signIn('google', '?next=oauth&q=x&utm_source=youtube');
+    assert.deepEqual((await identity()).source, { entry: 'tool' });
+  });
+
+  it('carries it through checkout for a person who pays without a trial', async () => {
+    await signIn('google', '?next=checkout&utm_source=linkedin&utm_campaign=daily');
+    await app.inject({ url: '/v1/billing/session?session_id=cs_test_1234567890' });
+    assert.deepEqual((await store.getAccount('cus_new'))?.source, { entry: 'site', source: 'linkedin', campaign: 'daily' });
+  });
+});

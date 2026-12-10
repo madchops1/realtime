@@ -2,7 +2,16 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import Stripe from 'stripe';
 import { generateKey, hashKey } from './accounts.js';
 import { config } from './config.js';
-import { accountOf, configuredProviders, fromOwnPage, identityFor, linkIdentity, siteOrigins, type Identity } from './login.js';
+import {
+  accountOf,
+  configuredProviders,
+  fromOwnPage,
+  identityFor,
+  linkIdentity,
+  siteOrigins,
+  sourceOfIdentity,
+  type Identity,
+} from './login.js';
 import { getSecrets } from './secrets.js';
 import { getStore, type Account, type AccountStatus } from './store.js';
 import { currentPeriod, TRIAL_PERIOD } from './usage.js';
@@ -68,6 +77,7 @@ export async function startTrial(identity: Identity): Promise<{ account: Account
     status: 'trial',
     freeScrapes: config.trialScrapes,
     createdAt: new Date().toISOString(),
+    ...(identity.source ? { source: identity.source } : {}),
   };
   const created = await getStore().createAccount(account);
   await linkIdentity(identity.id, customer.id);
@@ -155,6 +165,8 @@ export function registerBillingRoutes(app: FastifyInstance): void {
     const subscription = typeof session.subscription === 'object' ? session.subscription : null;
     const email = session.customer_details?.email ?? session.customer_email ?? '';
     const key = generateKey();
+    // A checkout started by a signed-in person: the account is theirs, and so is where they came from.
+    const source = session.client_reference_id ? await sourceOfIdentity(session.client_reference_id) : undefined;
     const created = await getStore().createAccount({
       customerId,
       email,
@@ -163,8 +175,8 @@ export function registerBillingRoutes(app: FastifyInstance): void {
       status: subscription ? toAccountStatus(subscription.status) : 'active',
       subscriptionId: idOf(session.subscription),
       createdAt: new Date().toISOString(),
+      ...(source ? { source } : {}),
     });
-    // A checkout started by a signed-in person makes this account theirs.
     if (session.client_reference_id) await linkIdentity(session.client_reference_id, customerId);
     if (created) {
       return { success: true, data: { apiKey: key.apiKey, keyPrefix: key.keyPrefix, email, alreadyIssued: false } };

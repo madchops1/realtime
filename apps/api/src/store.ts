@@ -13,6 +13,21 @@ import { config } from './config.js';
 /** `trial`: no card on file yet, scraping on the free allowance only. */
 export type AccountStatus = 'trial' | 'active' | 'past_due' | 'canceled';
 
+/**
+ * How a person first reached the service, kept so the operator can tell which links bring signups.
+ * The tags are the `utm_*` values of the link they arrived by; every value is a short plain token.
+ */
+export interface SignupSource {
+  /** Where the first sign-in began: on the site, or on the page an AI tool opened to connect. */
+  entry: 'site' | 'tool';
+  source?: string;
+  medium?: string;
+  campaign?: string;
+  content?: string;
+  /** Host of the page that linked to the site. */
+  referrer?: string;
+}
+
 export interface Account {
   /** Stripe customer id; the account's identity everywhere. */
   customerId: string;
@@ -26,6 +41,8 @@ export interface Account {
   /** Free scrapes granted when the account began as a trial; they are used before any are billed. */
   freeScrapes?: number;
   createdAt: string;
+  /** Where the person who opened the account came from. Absent on accounts older than the record. */
+  source?: SignupSource;
   /** Set by the operator: the key is refused until it is cleared. Billing is left as it is. */
   suspended?: boolean;
   /** This account's own ceiling on billable scrapes per month, in place of the service-wide one. */

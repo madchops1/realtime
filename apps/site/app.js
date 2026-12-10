@@ -107,6 +107,54 @@
     return new Intl.NumberFormat('en-US').format(Number(n) || 0);
   };
 
+  // Which link brought this visitor: the utm_* tags on the address they arrived by and the site that
+  // linked here. Kept in this browser only and sent once, with a sign-in, so that a new account can
+  // be credited to the link that led to it. The first link seen is kept; later ones do not replace it.
+  var SOURCE_KEY = 'rtf_source';
+  var SOURCE_TAGS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
+  var SOURCE_TOKEN = /^[A-Za-z0-9._-]{1,64}$/;
+
+  function readSource() {
+    try {
+      return JSON.parse(localStorage.getItem(SOURCE_KEY) || 'null') || {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function noteSource() {
+    try {
+      if (localStorage.getItem(SOURCE_KEY)) return;
+      var found = {};
+      var params = new URLSearchParams(window.location.search);
+      SOURCE_TAGS.forEach(function (tag) {
+        var value = params.get(tag);
+        if (value && SOURCE_TOKEN.test(value)) found[tag] = value;
+      });
+      var from = document.referrer ? new URL(document.referrer).hostname : '';
+      var own = window.location.hostname.replace(/^www\./, '');
+      if (from && from !== own && !from.endsWith('.' + own) && SOURCE_TOKEN.test(from)) found.ref = from;
+      if (Object.keys(found).length) localStorage.setItem(SOURCE_KEY, JSON.stringify(found));
+    } catch (_) {
+      // Storage is off or the referrer is not an address: the sign-in simply carries no source.
+    }
+  }
+
+  /** "&utm_source=...&ref=..." for a sign-in link, or "" when this visitor came by no tagged link. */
+  RTF.sourceQuery = function () {
+    var saved = readSource();
+    return SOURCE_TAGS.concat('ref')
+      .filter(function (name) {
+        return typeof saved[name] === 'string' && SOURCE_TOKEN.test(saved[name]);
+      })
+      .map(function (name) {
+        return '&' + name + '=' + encodeURIComponent(saved[name]);
+      })
+      .join('');
+  };
+
+  noteSource();
+
   function initCodeBlocks() {
     document.querySelectorAll('.code').forEach(function (block) {
       var pre = block.querySelector('pre');

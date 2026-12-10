@@ -9,7 +9,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { hashKey } from './accounts.js';
 import { config } from './config.js';
 import { getSecrets, type Secrets } from './secrets.js';
-import { getStore, type Account, type OAuthRecord } from './store.js';
+import { getStore, type Account, type OAuthRecord, type SignupSource } from './store.js';
 
 export type Provider = 'google' | 'github';
 const PROVIDERS: Provider[] = ['google', 'github'];
@@ -21,6 +21,8 @@ export interface Identity {
   email: string;
   /** Set once the identity owns an account. */
   customerId?: string;
+  /** Recorded at the first sign-in and never changed after. */
+  source?: SignupSource;
 }
 
 const SESSION_COOKIE = 'rtf_session';
@@ -101,6 +103,34 @@ export const siteOrigins = () => {
   const site = new URL(config.siteUrl);
   return [site.origin, `${site.protocol}//www.${site.host}`];
 };
+
+const SOURCE_TOKEN = /^[A-Za-z0-9._-]{1,64}$/;
+const SOURCE_FIELDS = [
+  ['utm_source', 'source'],
+  ['utm_medium', 'medium'],
+  ['utm_campaign', 'campaign'],
+  ['utm_content', 'content'],
+  ['ref', 'referrer'],
+] as const;
+
+/**
+ * Reads where a sign-in came from off the query the site added to the sign-in link. The values come
+ * from the visitor's browser, so anything that is not a short plain token is dropped.
+ */
+export function signupSource(query: Record<string, unknown>, entry: SignupSource['entry']): SignupSource {
+  const found: SignupSource = { entry };
+  for (const [param, field] of SOURCE_FIELDS) {
+    const value = query[param];
+    if (typeof value === 'string' && SOURCE_TOKEN.test(value)) found[field] = value.toLowerCase();
+  }
+  return found;
+}
+
+/** Where the person behind this identity came from, for the account being opened for them. */
+export async function sourceOfIdentity(identityId: string): Promise<SignupSource | undefined> {
+  const identity = (await getStore().getOAuth('IDENT', identityId)) as Identity | undefined;
+  return identity?.source;
+}
 
 /** Link to begin a sign-in; `query` carries an app-connection request through the round trip. */
 export function loginUrl(provider: Provider, next: Next, query = ''): string {
@@ -235,13 +265,19 @@ export function registerLoginRoutes(app: FastifyInstance, hooks: LoginHooks): vo
     const provider = (req.params as { provider: string }).provider as Provider;
     const secrets = await getSecrets();
     if (!providersFrom(secrets).includes(provider)) return failed(reply, 'provider_unavailable');
-    const query = req.query as { next?: string; q?: string };
+    const query = req.query as { next?: string; q?: string } & Record<string, unknown>;
     const next: Next = query.next === 'checkout' || query.next === 'oauth' ? query.next : 'account';
     const state = random();
     await getStore().putOAuth(
       'LOGIN',
       sha256(state),
-      { provider, next, query: String(query.q ?? '').slice(0, 4000) },
+      {
+        provider,
+        next,
+        query: String(query.q ?? '').slice(0, 4000),
+        // A sign-in begun on the page an AI tool opened never passed through the site, so it has no link to read.
+        source: next === 'oauth' ? { entry: 'tool' } : signupSource(query, 'site'),
+      },
       now() + STATE_TTL_SECONDS,
     );
     return reply
@@ -274,6 +310,8 @@ export function registerLoginRoutes(app: FastifyInstance, hooks: LoginHooks): vo
     const identityId = `${provider}:${profile.sub}`;
     const existing = (await getStore().getOAuth('IDENT', identityId)) as Identity | undefined;
     const identity: Identity = { ...existing, id: identityId, provider, email: profile.email };
+    // Only a first sign-in says where the person came from; later ones must not rewrite it.
+    if (!existing && pending.source) identity.source = pending.source as SignupSource;
     await getStore().putOAuth('IDENT', identityId, identity as unknown as OAuthRecord);
 
     const session = random();
