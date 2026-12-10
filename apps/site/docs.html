@@ -52,6 +52,7 @@
       <li><a href="#quickstart">API quickstart</a></li>
       <li><a href="#authentication">Authentication</a></li>
       <li><a href="#scrape">Scrape a page</a></li>
+      <li><a href="#clients">Client libraries</a></li>
       <li><a href="#request">Request fields</a></li>
       <li><a href="#response">Response fields</a></li>
       <li><a href="#errors">Errors</a></li>
@@ -277,6 +278,43 @@ payload = res.json()
 if not payload["success"]:
     raise RuntimeError(f"{payload['error']['code']}: {payload['error']['message']}")
 print(payload["data"]["markdown"])</code></pre></div>
+
+    <h2 id="clients">Client libraries</h2>
+    <p>There is a client package for Python and for Node. Both have no dependencies, read your key from <code>REALTIME_API_KEY</code>, and take the same options as the <a href="#request">request fields</a> below.</p>
+    <h3>Python</h3>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>pip install realtimefetch</code></pre></div>
+    <div class="code"><div class="code-head"><span>Python</span></div><pre><code>from realtimefetch import RealtimeFetch, RealtimeFetchError
+
+client = RealtimeFetch()  # or RealtimeFetch(api_key="rt_live_...")
+
+print(client.markdown("https://example.com"))
+
+try:
+    page = client.scrape("https://example.com", formats=["markdown", "links"], max_age=0)
+    print(page.links)
+except RealtimeFetchError as err:
+    print(err.code, err.status, err.message)</code></pre></div>
+    <p>Options use Python names: <code>only_main_content</code>, <code>wait_for</code>, <code>max_age</code>. The package is <a href="https://pypi.org/project/realtimefetch/">realtimefetch on PyPI</a> and needs Python 3.8 or later.</p>
+    <h3>Node</h3>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>npm install realtimefetch</code></pre></div>
+    <div class="code"><div class="code-head"><span>JavaScript</span></div><pre><code>import { RealtimeFetch, RealtimeFetchError } from 'realtimefetch';
+
+const client = new RealtimeFetch(); // or new RealtimeFetch({ apiKey: 'rt_live_...' })
+
+console.log(await client.markdown('https://example.com'));
+
+try {
+  const page = await client.scrape('https://example.com', { formats: ['markdown', 'links'], maxAge: 0 });
+  console.log(page.links);
+} catch (err) {
+  if (err instanceof RealtimeFetchError) console.error(err.code, err.status);
+  else throw err;
+}</code></pre></div>
+    <p>The package is <a href="https://www.npmjs.com/package/realtimefetch">realtimefetch on npm</a>, ships its own TypeScript types and needs Node 18 or later. It is an ES module; from CommonJS, load it with <code>await import('realtimefetch')</code>.</p>
+    <h3>Command line</h3>
+    <p>Both packages add a <code>realtimefetch</code> command that prints a page's markdown.</p>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>realtimefetch https://example.com       # after pip install
+npx realtimefetch https://example.com   # with Node</code></pre></div>
 
     <h2 id="request">Request fields</h2>
     <div class="table-wrap"><table>

@@ -12,6 +12,7 @@ a pull request should include.
 | `apps/site` | realtimefetch.com: brochure site, docs, signup and account pages | Static HTML, CSS and JS, no build step |
 | `infra` | AWS CDK stack for the hosted service | TypeScript, CDK |
 | `examples` | Small runnable examples of calling the API | curl, Node, Python |
+| `sdks` | The client packages published to PyPI and npm as `realtimefetch` | Python, plain Node, no dependencies |
 
 ## Run the API
 

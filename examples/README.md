@@ -32,3 +32,7 @@ Each example scrapes one page and prints its markdown. They use the hosted API b
 | [curl](curl/scrape.sh) | `REALTIME_API_KEY=rt_live_... ./curl/scrape.sh https://example.com` |
 | [Node](node/scrape.mjs) | `REALTIME_API_KEY=rt_live_... node node/scrape.mjs https://example.com` |
 | [Python](python/scrape.py) | `REALTIME_API_KEY=rt_live_... python python/scrape.py https://example.com` |
+
+These call the API directly, with nothing to install. If you would rather use a package, there is a
+client for [Python](../sdks/python) (`pip install realtimefetch`) and for [Node](../sdks/node)
+(`npm install realtimefetch`).
