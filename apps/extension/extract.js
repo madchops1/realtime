@@ -122,6 +122,28 @@
     return ['## Product data', `Price and stock as published in the structured data of ${location.hostname}.`, '', sections.join('\n\n')].join('\n');
   };
 
+  /**
+   * True when the site showed a sign-in form in place of the page that was asked for: a password
+   * box the person can see, on a page that either moved to another address or has little else on it.
+   * A hidden password box (a sign-in form kept in the page for later) or a long page that happens
+   * to have one (account settings) is the real page.
+   */
+  const SHORT_PAGE_CHARS = 1500;
+  const looksLikeLogin = (requested, markdown) => {
+    const visible = [...document.querySelectorAll('input[type="password"]')].some((el) =>
+      typeof el.checkVisibility === 'function' ? el.checkVisibility({ visibilityProperty: true }) : el.getClientRects().length > 0,
+    );
+    if (!visible) return false;
+    let moved = false;
+    try {
+      const asked = new URL(requested);
+      moved = asked.origin !== location.origin || asked.pathname.replace(/\/$/, '') !== location.pathname.replace(/\/$/, '');
+    } catch {
+      // No address to compare with: judge by the page alone.
+    }
+    return moved || markdown.length < SHORT_PAGE_CHARS;
+  };
+
   globalThis.__realtimeFetchExtract = (options = {}) => {
     const onlyMainContent = options.onlyMainContent !== false;
     const base = document.baseURI;
@@ -173,8 +195,7 @@
       title,
       markdown: productData ? `${productData}\n\n${body}`.trim() : body,
       links: options.includeLinks ? [...links].slice(0, MAX_LINKS) : undefined,
-      // A password box on a page nobody asked to sign in to usually means the session has ended.
-      looksLikeLogin: document.querySelector('input[type="password"]') !== null,
+      looksLikeLogin: looksLikeLogin(options.requested, body),
     };
   };
 })();

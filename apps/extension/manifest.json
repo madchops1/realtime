@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Realtime Fetch: signed-in pages",
   "short_name": "Realtime Fetch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lets your AI tool read pages you are signed in to, in your own browser. You approve each site. Read-only. Pages stay on your device.",
   "homepage_url": "https://realtimefetch.com/docs#signed-in",
   "minimum_chrome_version": "120",

@@ -142,7 +142,7 @@ async function readNow({ url, onlyMainContent, includeLinks }) {
       const [{ result }] = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         func: (options) => globalThis.__realtimeFetchExtract(options),
-        args: [{ onlyMainContent: onlyMainContent !== false, includeLinks: includeLinks === true }],
+        args: [{ onlyMainContent: onlyMainContent !== false, includeLinks: includeLinks === true, requested: target.href }],
       });
       page = result;
     } catch {
