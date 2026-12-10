@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Realtime Fetch: signed-in pages</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <img src="icons/48.png" alt="">
+    <h1>Realtime Fetch: signed-in pages</h1>
+  </header>
+  <p>
+    Lets your AI tool read pages you are signed in to. Pages are opened in this browser, turned into
+    text on this computer and handed to your AI tool. The pages and their addresses are not sent to
+    Realtime Fetch, and the extension only reads: it cannot click, type or send anything. Each page
+    read counts as one scrape on your Realtime Fetch account.
+  </p>
+
+  <h2>Connection</h2>
+  <p><span class="status off" id="status">Checking</span></p>
+  <p class="muted" id="status-help"></p>
+  <p><button class="small" id="forget">Forget helper</button></p>
+
+  <h2>Sites you allowed</h2>
+  <p>Your AI tool can read pages on these sites. You are asked the first time it wants a new one.</p>
+  <ul class="list" id="allowed"></ul>
+  <form class="row" id="allow-form">
+    <input type="text" id="allow-host" placeholder="example.com" aria-label="Site to allow" autocomplete="off">
+    <button>Allow a site</button>
+  </form>
+  <p class="error" id="allow-error" role="alert"></p>
+
+  <h2>Blocked by default</h2>
+  <p>
+    Email, banking and money, health and account-security sites are never read, even if your AI tool
+    asks. If you are sure you want one of them read, unblock it here. You will still be asked to
+    allow it.
+  </p>
+  <ul class="list" id="unblocked"></ul>
+  <form class="row" id="unblock-form">
+    <input type="text" id="unblock-host" placeholder="mail.example.com" aria-label="Site to unblock" autocomplete="off">
+    <button>Unblock a site</button>
+  </form>
+  <p class="error" id="unblock-error" role="alert"></p>
+
+  <h2>Recently read</h2>
+  <p>The last 50 pages read through this extension. The list is kept only in this browser.</p>
+  <ul class="list" id="recent"></ul>
+  <p><button class="small" id="clear-recent">Clear the list</button></p>
+</main>
+<script type="module" src="options.js"></script>
+</body>
+</html>

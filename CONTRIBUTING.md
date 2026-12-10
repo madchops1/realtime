@@ -8,7 +8,8 @@ a pull request should include.
 | Path | What it is | Stack |
 | --- | --- | --- |
 | `apps/api` | The scraping API and MCP server | TypeScript, Fastify, Playwright |
-| `apps/plugin` | The Claude Code plugin: a prompt hook, the MCP connection, skills and commands | Plain Node, no dependencies |
+| `apps/plugin` | The Claude Code plugin: a prompt hook, the MCP connection, skills, commands and the local helper for signed-in pages | Plain Node, no dependencies |
+| `apps/extension` | The browser extension that reads signed-in pages in the user's own browser | Plain JS (Manifest V3), no build step |
 | `apps/site` | realtimefetch.com: brochure site, docs, signup and account pages | Static HTML, CSS and JS, no build step |
 | `infra` | AWS CDK stack for the hosted service | TypeScript, CDK |
 | `examples` | Small runnable examples of calling the API | curl, Node, Python |
@@ -32,6 +33,15 @@ cd apps/api
 npm test             # node:test, no network needed
 npm run typecheck
 ```
+
+The local helper and the extension have their own tests, which need Node 22 or newer:
+
+```sh
+node --test apps/plugin/local/test/*.test.mjs
+```
+
+To try a change to the extension, load `apps/extension` with **Load unpacked** at
+`chrome://extensions` and press its reload button after each edit.
 
 ## Try the plugin against your local API
 

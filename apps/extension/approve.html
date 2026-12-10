@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Allow Realtime Fetch to read this site?</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="narrow">
+  <header>
+    <img src="icons/48.png" alt="">
+    <h1>Allow reading <span class="host" id="host"></span>?</h1>
+  </header>
+  <p>Your AI tool asked to read this page as you, using the sign-in already in this browser:</p>
+  <code class="page" id="url"></code>
+  <p>
+    If you allow it, your AI tool can read pages on <span class="host" id="host2"></span> when it
+    asks. It can only read: it cannot click, type or send anything. Pages are read on this computer
+    and are not sent to Realtime Fetch. Each page read counts as one scrape on your account.
+  </p>
+  <p class="muted">Your browser will ask you to confirm. You can remove the site at any time in the extension's settings.</p>
+  <p class="error" id="error" role="alert"></p>
+  <div class="actions">
+    <button id="deny">Don't allow</button>
+    <button id="allow" class="primary">Allow this site</button>
+  </div>
+</main>
+<script type="module" src="approve.js"></script>
+</body>
+</html>

@@ -70,7 +70,9 @@ const PUBLIC_PATHS = new Set([
 /** Account pages: a signed-in browser session is accepted here in place of an API key. */
 const SESSION_PATHS = new Set(['/v1/account', '/v1/account/rotate-key', '/v1/billing/portal']);
 /** Routes that scrape: these need a free allowance or an active subscription, and count against limits. */
-const SCRAPING_PATHS = new Set(['/v1/scrape', '/mcp']);
+const SCRAPING_PATHS = new Set(['/v1/scrape', '/mcp', '/v1/local-read']);
+/** What an app connected through OAuth may call: the MCP endpoint, and the count of a page it read locally. */
+const CONNECTED_APP_PATHS = new Set(['/mcp', '/v1/local-read']);
 
 const trialEndedMessage = (account: Account | undefined) =>
   `Your ${account?.freeScrapes ?? config.trialScrapes} free scrapes are used up. ` +
@@ -176,8 +178,9 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
       }
     }
     if (key && isOAuthAccessToken(key)) {
-      // A connected app may scrape through MCP, and nothing else: no key rotation, no billing.
-      if (path === '/mcp') account = await accountForAccessToken(key);
+      // A connected app may scrape through MCP and report a page it read locally, and nothing else:
+      // no key rotation, no billing.
+      if (CONNECTED_APP_PATHS.has(path)) account = await accountForAccessToken(key);
     } else if (key) {
       account = await getStore().getByKeyHash(hashKey(key));
     }
@@ -262,6 +265,15 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
       req.log.error(err);
       return fail(reply, 500, 'INTERNAL', 'Unexpected error');
     }
+  });
+
+  // A page read in the customer's own browser, through the extension and the local helper. The page
+  // and its address never reach this server: the helper reports only that one page was read, so it
+  // is counted and billed like any other scrape. The checks above (payment, limits, free allowance)
+  // have already run, so reaching this point means the read may be delivered.
+  app.post('/v1/local-read', async (req) => {
+    if (req.account) await recordBillableScrape(req.account, randomUUID(), req.freeScrape);
+    return { success: true, data: { counted: Boolean(req.account), free: Boolean(req.freeScrape) } };
   });
 
   // MCP over Streamable HTTP, stateless: one server + transport per POST.

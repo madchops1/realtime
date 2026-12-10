@@ -49,6 +49,7 @@
           <li><a href="#plugin-settings">Plugin settings</a></li>
         </ul>
       </li>
+      <li><a href="#signed-in">Pages behind a login</a></li>
       <li><a href="#quickstart">API quickstart</a></li>
       <li><a href="#authentication">Authentication</a></li>
       <li><a href="#scrape">Scrape a page</a></li>
@@ -204,7 +205,52 @@ export REALTIME_HOOK=off              # turn off automatic fetching of pasted UR
 export REALTIME_HOOK_MAX_URLS=3       # URLs fetched per prompt (default 3)
 export REALTIME_HOOK_MAX_CHARS=20000  # characters of each page added to context (default 20000)</code></pre></div>
     <p>Each page the plugin fetches is one scrape and is billed like any other. If a page cannot be fetched, the prompt still goes through and Claude is told which URL failed.</p>
+    <p>The plugin also starts a small helper on your computer for <a href="#signed-in">pages behind a login</a>. It does nothing until you install the browser extension and ask for such a page. It listens on <code>127.0.0.1</code> only.</p>
 
+
+    <h2 id="signed-in">Pages behind a login</h2>
+    <p>The <code>scrape</code> tool reads public pages from our servers, so it sees what a signed-out visitor sees. For a page you have to be signed in to, the Realtime Fetch browser extension reads it in your own browser instead, through the <code>scrape_signed_in</code> tool.</p>
+    <ul>
+      <li><strong>The page stays on your computer.</strong> It is opened in the session you already have, turned into markdown on your computer and handed to your AI tool. No password, cookie, page or page address is sent to Realtime Fetch.</li>
+      <li><strong>You approve each site.</strong> The first time a site is asked for, a window asks you to allow it and your browser confirms. Remove a site at any time in the extension's settings.</li>
+      <li><strong>Read-only.</strong> It opens a page and reads it. It cannot click, type or submit anything.</li>
+      <li><strong>Human-paced.</strong> One page at a time, at least 3 seconds apart on the same site, at most 60 pages an hour per site.</li>
+      <li><strong>Sensitive sites are blocked.</strong> Email, banking and money, health and account-security sites are refused unless you unblock one yourself in the settings.</li>
+      <li><strong>Same price.</strong> Each page delivered counts as one scrape. See <a href="#signed-in-billing">how it is counted</a>.</li>
+    </ul>
+    <h3 id="signed-in-install">Set it up</h3>
+    <p>Works in Chrome, Edge, Brave and other Chromium browsers, version 120 or newer.</p>
+    <ol>
+      <li>Add the extension to your browser. Until it is listed in the Chrome Web Store, load it from the repository: clone or download <a href="https://github.com/madchops1/realtime">github.com/madchops1/realtime</a>, open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong>, choose <strong>Load unpacked</strong> and pick the <code>apps/extension</code> folder.</li>
+      <li>Install or update the Claude Code plugin (version 1.3.0 or newer). It starts the local helper and adds the <code>scrape_signed_in</code> tool.</li>
+      <li>The first time you ask for a signed-in page, a Realtime Fetch page opens in your browser. Sign in and choose <strong>Allow</strong>, so the pages you read are counted on your account. If <code>REALTIME_API_KEY</code> is set, that key is used and this step is skipped.</li>
+    </ol>
+    <p>Click the extension's icon to open its settings. <strong>Connection</strong> shows <strong>Connected</strong> once your AI tool is running. For another AI tool that can run a local MCP server, add the helper yourself (Node 18 or newer):</p>
+    <div class="code"><div class="code-head"><span>MCP configuration</span></div><pre><code>{
+  "mcpServers": {
+    "realtime-browser": {
+      "command": "node",
+      "args": ["/path/to/realtime/apps/plugin/local/server.mjs"]
+    }
+  }
+}</code></pre></div>
+    <h3 id="signed-in-use">Use it</h3>
+    <p>Ask for the page, for example "read my saved listings at https://example.com/saved". The first time a site comes up you are asked to allow it. If the result says the page looks like a sign-in page, sign in to the site in your browser and ask again.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Result</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>NO_EXTENSION</code></th><td>The extension is not installed, or the browser is closed. Opening the extension's settings connects it straight away.</td></tr>
+        <tr><th scope="row"><code>NOT_APPROVED</code></th><td>You chose not to allow the site, or did not answer within 2 minutes.</td></tr>
+        <tr><th scope="row"><code>BLOCKED_SITE</code></th><td>The site is an email, banking, health or account-security site. Unblock it in the extension's settings if you are sure.</td></tr>
+        <tr><th scope="row"><code>RATE_LIMITED</code></th><td>60 pages on that site were read in the last hour.</td></tr>
+        <tr><th scope="row"><code>NOT_READABLE</code></th><td>The page moved to a different site, often a sign-in page on another address. Sign in to the site in your browser and ask again.</td></tr>
+        <tr><th scope="row"><code>SIGN_IN_NEEDED</code></th><td>The helper is not signed in to Realtime Fetch. Open the link in the result, sign in and choose <strong>Allow</strong>.</td></tr>
+        <tr><th scope="row"><code>METER_UNREACHABLE</code></th><td>Realtime Fetch could not be reached to count the page, so it was not delivered. Try again shortly.</td></tr>
+      </tbody>
+    </table></div>
+    <h3 id="signed-in-billing">How it is counted</h3>
+    <p>Each page delivered counts as one scrape on your account: out of your free scrapes first, then at the usual price. The same <a href="#errors">account errors</a> apply, such as <code>TRIAL_ENDED</code>. To count a page, the helper sends Realtime Fetch an empty request that says a page was read. It does not say which page or what was on it. A page that fails to load, or that turns out to be a sign-in page, is not counted.</p>
+    <p>The site's own terms still apply to you: some sites do not allow automated reading even of your own account, so use it for the occasional page you would otherwise copy and paste. Use it only with your own accounts; see the <a href="/acceptable-use">acceptable use policy</a>.</p>
 
     <h2 id="quickstart">API quickstart</h2>
     <ol>
@@ -441,6 +487,7 @@ npx realtimefetch https://example.com   # with Node</code></pre></div>
       <li>Your first 100 scrapes are free and need no card. They do not expire.</li>
       <li>After that, one plan: <strong>$0.01 per successful scrape</strong>. No monthly fee and no minimum.</li>
       <li>The price is the same whether the page needed a plain request or a real browser, and whichever tool asked for it.</li>
+      <li>A page read in your own browser through the <a href="#signed-in">extension</a> counts as one scrape too.</li>
       <li>You are charged only when a scrape returns the page. These are free: failed scrapes (any error response), target responses with HTTP status 400 or above, and cached repeats (<code>"cached": true</code>).</li>
       <li>When the free scrapes run out, scraping pauses until you add a card on the <a href="/account">account page</a>. Usage is then billed monthly in arrears through Stripe. Until a card is added, the rate limit is 20 requests per minute.</li>
       <li>Cancel any time from the billing portal, reached from the <a href="/account">account page</a>. The account page also shows this month's scrape count and estimated cost.</li>

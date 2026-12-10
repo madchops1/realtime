@@ -376,7 +376,7 @@ print(res.json()[<span class="tk-s">"data"</span>][<span class="tk-s">"markdown"
 
 <section class="rule" id="faq">
   <div class="wrap">
-    <div class="marker-strip"><p class="marker"><i>06</i><em>/ 06</em><span>FAQ</span></p><p class="readout">11 answers</p></div>
+    <div class="marker-strip"><p class="marker"><i>06</i><em>/ 06</em><span>FAQ</span></p><p class="readout">12 answers</p></div>
     <div class="section-body faq-grid">
       <div class="section-head left">
         <h2>Questions, <span class="accent">answered plainly.</span></h2>
@@ -397,7 +397,7 @@ print(res.json()[<span class="tk-s">"data"</span>][<span class="tk-s">"markdown"
         </details>
         <details>
           <summary>What counts as a successful scrape?</summary>
-          <div><p>A scrape is charged when it returns the page: the service answers with <code>"success": true</code>, the target site's status code is below 400, and the result did not come from the cache. Errors, timeouts, target responses of 400 or above, and cached repeats are not charged.</p></div>
+          <div><p>A scrape is charged when it returns the page: the service answers with <code>"success": true</code>, the target site's status code is below 400, and the result did not come from the cache. Errors, timeouts, target responses of 400 or above, and cached repeats are not charged. A page read in your own browser through the extension counts as one scrape when it is delivered.</p></div>
         </details>
         <details>
           <summary>Do JavaScript-heavy pages work?</summary>
@@ -405,7 +405,7 @@ print(res.json()[<span class="tk-s">"data"</span>][<span class="tk-s">"markdown"
         </details>
         <details>
           <summary>Do you store the pages I scrape?</summary>
-          <div><p>Scraped content is returned to you and is not stored beyond a short-lived cache, 5 minutes by default. Send <code>"maxAge": 0</code> to bypass the cache and fetch the page again.</p></div>
+          <div><p>Scraped content is returned to you and is not stored beyond a short-lived cache, 5 minutes by default. Send <code>"maxAge": 0</code> to bypass the cache and fetch the page again. Pages read in your own browser through the extension never reach us at all.</p></div>
         </details>
         <details>
           <summary>What are the limits?</summary>
@@ -416,8 +416,12 @@ print(res.json()[<span class="tk-s">"data"</span>][<span class="tk-s">"markdown"
           <div><p>Yes. The <a href="/docs#scrape">HTTP API</a> works from any language that can send a POST request, with the same key and the same price. There are <a href="/docs#clients">client packages for Python and Node</a>.</p></div>
         </details>
         <details>
+          <summary>Can it read pages I am signed in to?</summary>
+          <div><p>Yes, with the <a href="/docs#signed-in">browser extension</a>. The page is opened in your own browser, in the session you already have, and turned into text on your computer, so no password, cookie or page is sent to us. You approve each site once, it can only read, and email, banking and health sites are blocked. Each page counts as one scrape.</p></div>
+        </details>
+        <details>
           <summary>What can't I scrape?</summary>
-          <div><p>Only public pages on the public internet. Requests to private or internal network addresses are refused. You are responsible for complying with the terms of the sites you scrape and with applicable law; see the <a href="/acceptable-use">acceptable use policy</a>.</p></div>
+          <div><p>Our servers read only public pages on the public internet, and requests to private or internal network addresses are refused. Pages behind a login are read only in your own browser, with your own account. You are responsible for complying with the terms of the sites you scrape and with applicable law; see the <a href="/acceptable-use">acceptable use policy</a>.</p></div>
         </details>
         <details>
           <summary>How do I cancel, or change my card?</summary>

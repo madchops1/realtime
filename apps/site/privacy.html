@@ -34,8 +34,8 @@
 <main id="main">
 <div class="wrap narrow page prose">
   <h1>Privacy Policy</h1>
-  <p class="muted">Last updated: December 2, 2026</p>
-  <p>This policy explains what information Realtime Fetch ("we", "us") collects when you use the website, API and Claude Code plugin (the "service"), and what we do with it.</p>
+  <p class="muted">Last updated: December 10, 2026</p>
+  <p>This policy explains what information Realtime Fetch ("we", "us") collects when you use the website, API, Claude Code plugin and browser extension (the "service"), and what we do with it.</p>
 
   <h2 id="collect">What we collect</h2>
   <h3>Account and billing</h3>
@@ -54,6 +54,15 @@
   </ul>
   <h3>Scraped content</h3>
   <p>The content of the pages you fetch is returned to you and is not stored beyond a short-lived cache, 5 minutes by default, which exists so that an identical request made moments later does not fetch the page twice.</p>
+  <h3>Browser extension and signed-in pages</h3>
+  <p>The Realtime Fetch browser extension reads a page in your own browser when your AI tool asks for it, on sites you have allowed. The page is turned into text on your computer and passed to a helper program on the same computer, which hands it to your AI tool.</p>
+  <ul>
+    <li>We do not receive the page, its address, or any password or cookie of the site. They do not leave your computer through the extension or the helper.</li>
+    <li>To count the page on your account, the helper sends us a request that says one page was read. We record the time and which account it was for, as for any other scrape.</li>
+    <li>The extension keeps, in your browser only: the sites you allowed, the sites you unblocked, and the addresses of the last 50 pages it read, which you can clear in its settings. The helper keeps its sign-in to your Realtime Fetch account in a file on your computer.</li>
+    <li>What your AI tool does with the page is governed by that tool's provider, not by us.</li>
+  </ul>
+  <p>We do not sell this information or use it for advertising, creditworthiness or any purpose other than providing the feature.</p>
   <h3>Website</h3>
   <p>This website does not use advertising or analytics trackers. When you sign in with Google or GitHub we set one cookie, which keeps you signed in for up to 30 days and is removed when you sign out; it is not used for anything else. The account page keeps your API key in your browser's session storage for that tab only; it is removed when you sign out or close the tab. Stripe may set its own cookies on the pages it hosts, such as checkout and the billing portal.</p>
 

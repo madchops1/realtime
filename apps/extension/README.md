@@ -1,0 +1,105 @@
+# Realtime Fetch browser extension: signed-in pages
+
+Lets your AI tool read pages you are signed in to, in your own browser.
+
+The hosted `scrape` tool reads public pages from Realtime Fetch's servers, so it sees what a
+signed-out visitor sees. This extension covers the rest: when your AI tool asks for a page behind a
+login, the page is opened in your browser, in the session you already have, turned into markdown on
+your computer and handed to your AI tool.
+
+- **The page stays on your computer.** The page and its address are not sent to Realtime Fetch. No
+  password or cookie is read by the extension or the helper.
+- **You approve each site.** The first time a site is asked for, a window asks you to allow it, and
+  your browser confirms. Remove a site at any time in the extension's settings.
+- **Read-only.** It opens a page and reads it. It cannot click, type or submit anything.
+- **Human-paced.** One page at a time, at least 3 seconds apart on the same site, at most 60 pages
+  an hour per site. It is not a crawler.
+- **Sensitive sites are blocked.** Email, banking and money, health and account-security sites are
+  refused unless you unblock one yourself in the settings.
+
+Each page delivered counts as one scrape on your Realtime Fetch account, at the same price as any
+other scrape and out of the same free allowance. To count it, the helper tells Realtime Fetch only
+that a page was read: not which page, and not what it said. A page that fails to load, or that turns
+out to be a sign-in page, is not counted.
+
+## Install
+
+Works in Chrome, Edge, Brave and other Chromium browsers (version 120 or newer).
+
+1. Add the extension to your browser. Until it is listed in the Chrome Web Store, load it from this
+   folder: clone or download this repository, open `chrome://extensions`, turn on **Developer mode**,
+   choose **Load unpacked** and pick the `apps/extension` folder.
+2. Install the Realtime Fetch plugin in Claude Code (`/plugin install realtime@realtime`) if you have
+   not already. From version 1.3.0 it starts the local helper for you.
+3. The first time you ask for a signed-in page, a Realtime Fetch page opens in your browser. Sign in
+   and choose **Allow**, so that the pages you read are counted on your account. If you have set
+   `REALTIME_API_KEY`, that key is used and this step is skipped.
+
+Click the extension's icon to open its settings. **Connection** shows **Connected** once your AI
+tool is running.
+
+For another AI tool that can run a local MCP server, add the helper yourself (Node 18 or newer):
+
+```json
+{
+  "mcpServers": {
+    "realtime-browser": {
+      "command": "node",
+      "args": ["/path/to/realtime/apps/plugin/local/server.mjs"]
+    }
+  }
+}
+```
+
+The helper reads two optional environment variables: `REALTIME_API_KEY`, to count reads with your
+API key without signing in through the browser, and `REALTIME_API_URL`, for a
+[self-hosted server](../../SELF_HOST.md). A self-hosted server without accounts counts nothing.
+
+## Use
+
+Ask for the page: "read my saved listings at https://example.com/saved". The tool is
+`scrape_signed_in`. The first time a site comes up you are asked to allow it.
+
+If the result says the page looks like a sign-in page, sign in to the site in your browser and ask
+again.
+
+## How it works
+
+```
+AI tool  <- MCP (stdio) ->  local helper  <- WebSocket, 127.0.0.1 only ->  extension  ->  background tab
+```
+
+| File | What it does |
+| --- | --- |
+| `background.js` | Connects to the helper, checks the blocked list and the site permission, paces reads, opens the page in a background tab, reads it and closes the tab. |
+| `extract.js` | Runs in the page. Turns a copy of it into markdown, the same way as the API (`apps/api/src/extract.ts`). |
+| `sites.js` | The sites blocked by default. |
+| `approve.html`, `approve.js` | The window that asks you to allow a site. |
+| `options.html`, `options.js` | Settings: connection, allowed sites, unblocked sites, recently read pages. |
+| `vendor/` | Mozilla Readability (Apache-2.0), Turndown and its GFM plugin (MIT), unmodified. |
+| [`../plugin/local/server.mjs`](../plugin/local/server.mjs) | The helper: an MCP server with the `scrape_signed_in` tool. Signs in to your Realtime Fetch account and counts each page delivered. No dependencies. |
+| [`store/`](store) | The Chrome Web Store listing text and screenshots. `node scripts/package-extension.mjs` builds the zip to upload. |
+
+Safeguards in the connection:
+
+- The helper listens on `127.0.0.1` only and accepts a WebSocket only from a browser extension. The
+  first extension to connect is remembered, and others are refused.
+- The extension remembers the first helper it met and refuses any other, so another program that
+  takes the port cannot ask for pages. **Forget helper** in the settings resets this, and
+  `node apps/plugin/local/server.mjs --forget` resets the helper's side.
+- Allowing a site grants Chrome's own site permission for that one host. Without it the extension
+  cannot read the page at all.
+- The helper's sign-in to Realtime Fetch is kept in `~/.realtimefetch/local.json`, readable only by
+  you. The count it sends (`POST /v1/local-read`) has an empty body.
+
+The site's own terms still apply to you. Some sites do not allow automated reading even of your own
+account, so use it for the occasional page you would otherwise copy and paste.
+
+## Tests
+
+```
+node --test apps/plugin/local/test/*.test.mjs
+```
+
+Needs Node 22 or newer. The tests cover the helper with a stand-in for the extension and for the
+API. `apps/api/test/localHelper.test.ts` runs the helper against the real API: sign-in, then billing.

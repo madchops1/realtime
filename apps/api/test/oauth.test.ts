@@ -192,6 +192,17 @@ describe('oauth', () => {
     }
   });
 
+  it('lets a connected app report a page it read locally', async () => {
+    const { tokens } = await connectAndAllow();
+    const res = await fetch(`${api}/v1/local-read`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokens.access_token}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).data.counted, true);
+  });
+
   it('refuses a wrong API key and a cancelled request', async () => {
     const flow = await connect();
     const wrong = await consent(flow.authorizationUrl, { decision: 'allow', api_key: 'rt_live_nope' });

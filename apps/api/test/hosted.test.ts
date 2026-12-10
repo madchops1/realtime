@@ -198,6 +198,17 @@ describe('authenticated scraping', () => {
     assert.equal(usage.length, 1);
   });
 
+  it('counts a page read in the customer\'s own browser as one scrape, without being told the page', async () => {
+    const key = await signUp();
+    const res = await app.inject({ method: 'POST', url: '/v1/local-read', headers: { authorization: `Bearer ${key}` }, payload: {} });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.json().data, { counted: true, free: false });
+    assert.equal(usage.length, 1);
+    assert.equal(usage[0].customerId, 'cus_1');
+    assert.equal(await store.getUsage('cus_1', currentPeriod()), 1);
+    assert.equal((await app.inject({ method: 'POST', url: '/v1/local-read', payload: {} })).statusCode, 401);
+  });
+
   it('enforces the per-minute rate limit and the monthly limit', async () => {
     const key = await signUp();
     config.rateLimitPerMinute = 2;
@@ -277,6 +288,17 @@ describe('free trial', () => {
     assert.equal(account.status, 'trial');
     assert.deepEqual(account.freeScrapes, { granted: 2, used: 2 });
     assert.equal(account.usage.scrapes, 0);
+  });
+
+  it('counts pages read in the customer\'s own browser against the allowance, then refuses them', async () => {
+    const key = await trialAccount(1);
+    const local = () => app.inject({ method: 'POST', url: '/v1/local-read', headers: { authorization: `Bearer ${key}` }, payload: {} });
+    const first = await local();
+    assert.deepEqual(first.json().data, { counted: true, free: true });
+    const ended = await local();
+    assert.equal(ended.statusCode, 402);
+    assert.equal(ended.json().error.code, 'TRIAL_ENDED');
+    assert.equal(usage.length, 0);
   });
 
   it('tells an MCP client why, as a tool result', async () => {

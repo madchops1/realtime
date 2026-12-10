@@ -3,6 +3,10 @@
     "realtime": {
       "type": "http",
       "url": "${REALTIME_API_URL:-https://api.realtimefetch.com}/mcp"
+    },
+    "realtime-browser": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/local/server.mjs"]
     }
   }
 }

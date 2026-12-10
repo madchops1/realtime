@@ -57,6 +57,11 @@ claude mcp add --transport http realtime-local http://127.0.0.1:3040/mcp \
   --header "Authorization: Bearer $REALTIME_API_KEY"
 ```
 
+Pages behind a login work with a self-hosted server too. The local helper reads `REALTIME_API_URL`
+and `REALTIME_API_KEY` from the same environment and reports each page read to your server
+(`POST /v1/local-read`, empty body). A server without accounts counts nothing. See
+[apps/extension](apps/extension/README.md).
+
 MCP clients connect to `http://127.0.0.1:3040/mcp`. See the [README](README.md#install-the-plugin)
 for the per-tool configuration and replace the hosted URL with yours. Browser sign-in is not
 available, so use the [API key form](README.md#use-your-api-key-instead) of each one.
