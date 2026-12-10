@@ -65,7 +65,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.9', '3.13']
+        # The oldest and newest Python the runner offers. The client supports 3.8 and up.
+        python: ['3.10', '3.15']
     defaults:
       run:
         working-directory: sdks/python
