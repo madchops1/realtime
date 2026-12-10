@@ -91,7 +91,7 @@
       .reads .top { display: flex; justify-content: space-between; color: var(--dim); margin-bottom: 14px; }
       .reads .top .cost { color: var(--live); }
       .read { display: flex; align-items: center; gap: 18px; height: 58px; font-size: 27px; }
-      .read .tool { color: var(--live); }
+      .read .tool { color: var(--live); white-space: nowrap; }
       .read .url { color: #d5d9e4; }
       .read .status { margin-left: auto; display: grid; justify-items: end; }
       .read .status span { grid-area: 1 / 1; white-space: nowrap; }
@@ -154,13 +154,13 @@
       <audio id="vo-s1" src="assets/audio/vo-s1.wav" data-start="3.5" data-duration="6.4" data-track-index="6" data-volume="1.6"></audio>
       <audio id="vo-s2" src="assets/audio/vo-s2.wav" data-start="10.5" data-duration="5.02" data-track-index="6" data-volume="1.6"></audio>
       <audio id="vo-s3" src="assets/audio/vo-s3.wav" data-start="17.5" data-duration="3.57" data-track-index="6" data-volume="1.6"></audio>
-      <audio id="vo-s4" src="assets/audio/vo-s4.wav" data-start="24.5" data-duration="3.44" data-track-index="6" data-volume="1.6"></audio>
-      <audio id="vo-app" src="assets/audio/vo-app.wav" data-start="31.6" data-duration="5.34" data-track-index="6" data-volume="1.6"></audio>
-      <audio id="vo-outro" src="assets/audio/vo-outro.wav" data-start="39.6" data-duration="3.14" data-track-index="6" data-volume="1.6"></audio>
+      <audio id="vo-s4" src="assets/audio/vo-s4.wav" data-start="24.5" data-duration="5.59" data-track-index="6" data-volume="1.6"></audio>
+      <audio id="vo-app" src="assets/audio/vo-app.wav" data-start="31.6" data-duration="6.21" data-track-index="6" data-volume="1.6"></audio>
+      <audio id="vo-outro" src="assets/audio/vo-outro.wav" data-start="39.6" data-duration="3.05" data-track-index="6" data-volume="1.6"></audio>
 
       <!-- 0.0 – 3.4  Intro -->
       <section id="intro" class="clip title-card" data-start="0" data-duration="3.4" data-track-index="0">
-        <p class="pill label"><span class="dot"></span>Any public URL → clean markdown</p>
+        <p class="pill label"><span class="dot"></span>Public pages · and the ones behind your login</p>
         <h1>Ask your AI about<br /><em>right now.</em></h1>
         <p class="sub">Realtime Fetch lets Claude, ChatGPT, Cursor and the rest read the live page.</p>
       </section>
@@ -177,14 +177,14 @@
             <li><i class="on"></i><span class="n">01</span><span>Flights</span><span class="check">✓</span></li>
             <li><i class="on"></i><span class="n">02</span><span>Hotels</span><span class="check">✓</span></li>
             <li><i class="on"></i><span class="n">03</span><span>Campsites</span><span class="check">✓</span></li>
-            <li><i class="on"></i><span class="n">04</span><span>Marketplace</span><span class="check">✓</span></li>
+            <li><i class="on"></i><span class="n">04</span><span>Your orders</span><span class="check">✓</span></li>
             <li><i class="on"></i><span class="n">05</span><span>Your own app</span><span class="check">✓</span></li>
           </ol>
-          <p class="price"><b>$0.01</b><span class="label">per page read</span></p>
+          <p class="price"><b>$0.01</b><span class="label">per page · 100 free</span></p>
         </aside>
       </div>
 
-      <!-- Four prompt examples. Their contents are filled in from EXAMPLES below. -->
+      <!-- Four prompt examples; the fourth is a page behind a login, read in the person's own browser. Their contents are filled in from EXAMPLES below. -->
       <section id="s1" class="clip scene prompt-scene" data-start="3.2" data-duration="7" data-track-index="2"></section>
       <section id="s2" class="clip scene prompt-scene" data-start="10.2" data-duration="7" data-track-index="2"></section>
       <section id="s3" class="clip scene prompt-scene" data-start="17.2" data-duration="7" data-track-index="2"></section>
@@ -193,13 +193,13 @@
       <!-- 31.2 – 39.5  The same thing from code -->
       <section id="app" class="clip scene" data-start="31.2" data-duration="8.3" data-track-index="2">
         <div class="head">
-          <p class="mode label"><span class="dot"></span>HTTP API · in your agent or app</p>
+          <p class="mode label"><span class="dot"></span>Python · Node · HTTP API</p>
           <p class="note label">Example · results illustrative</p>
         </div>
         <div class="window">
           <div class="code-side">
-            <div class="bar label"><span class="badge">POST</span><span>/v1/scrape</span><span class="right">scout.js</span></div>
-            <pre id="code"><div><span class="tk-c">// One tool gives your agent the live web.</span></div><div><span class="tk-k">async function</span> readPage(url) {</div><div>  <span class="tk-k">const</span> res = <span class="tk-k">await</span> fetch(</div><div>    <span class="tk-s">"https://api.realtimefetch.com/v1/scrape"</span>,</div><div>    {</div><div>      method: <span class="tk-s">"POST"</span>,</div><div>      headers: {</div><div>        authorization: <span class="tk-s">`Bearer ${KEY}`</span>,</div><div>        <span class="tk-s">"content-type"</span>: <span class="tk-s">"application/json"</span>,</div><div>      },</div><div>      body: JSON.stringify({ url }),</div><div>    },</div><div>  );</div><div>  <span class="tk-k">const</span> { data } = <span class="tk-k">await</span> res.json();</div><div>  <span class="tk-k">return</span> data.markdown;</div><div>}</div></pre>
+            <div class="bar label"><span class="badge">npm</span><span>install realtimefetch</span><span class="right">scout.js</span></div>
+            <pre id="code"><div><span class="tk-c">// npm install realtimefetch</span></div><div><span class="tk-k">import</span> { RealtimeFetch } <span class="tk-k">from</span> <span class="tk-s">"realtimefetch"</span>;</div><div> </div><div><span class="tk-k">const</span> client = <span class="tk-k">new</span> RealtimeFetch();</div><div> </div><div><span class="tk-c">// One line gives your agent the live web.</span></div><div><span class="tk-k">async function</span> readPage(url) {</div><div>  <span class="tk-k">return</span> client.markdown(url);</div><div>}</div><div> </div><div><span class="tk-c">// Python:  pip install realtimefetch</span></div><div><span class="tk-c">// Shell:   npx realtimefetch &lt;url&gt;</span></div><div><span class="tk-c">// Any language:  POST /v1/scrape</span></div></pre>
             <p class="wire" id="wire"><span>4 pages read</span><span><b>200</b> · markdown · <b>$0.04</b></span></p>
           </div>
           <div class="app-side">
@@ -226,8 +226,8 @@
           <span>Realtime<b>Fetch</b></span>
         </div>
         <h1>The live web,<br />delivered <em>as data.</em></h1>
-        <p class="ways label"><span>Claude Code</span><span>Claude</span><span>ChatGPT</span><span>Cursor</span><span>VS Code</span><span>Codex</span><span>Gemini CLI</span><span>HTTP API</span></p>
-        <p class="closing"><b>$0.01</b><span>per page read ·</span><i>realtimefetch.com</i></p>
+        <p class="ways label"><span>Claude Code</span><span>Claude</span><span>ChatGPT</span><span>Cursor</span><span>VS Code</span><span>Codex</span><span>Gemini CLI</span><span>Python</span><span>Node</span><span>HTTP API</span></p>
+        <p class="closing"><b>$0.01</b><span>per page · first 100 free, no card ·</span><i>realtimefetch.com</i></p>
       </section>
     </div>
 
@@ -240,7 +240,7 @@
           prompt: "Find me the best flight from Chicago to Lisbon, May 12–19",
           reads: [
             ["google.com/travel/flights?q=ORD-LIS", "browser", "1,840 ms"],
-            ["kayak.com/flights/ORD-LIS/2027-05-12", "unblocker", "2,310 ms"],
+            ["kayak.com/flights/ORD-LIS/2027-05-12", "browser", "2,310 ms"],
             ["skyscanner.com/transport/flights/chi/lis", "browser", "1,620 ms"],
           ],
           best: { title: "ORD → LIS, nonstop", sub: "Tue May 12 · 6:05 PM → 7:55 AM<br>7h 50m · return Tue May 19", price: "$684", unit: "round trip" },
@@ -255,7 +255,7 @@
           tool: "ChatGPT",
           prompt: "Find me the best hotel in Lisbon under $200 a night",
           reads: [
-            ["booking.com/searchresults?ss=Lisbon", "unblocker", "2,640 ms"],
+            ["booking.com/searchresults?ss=Lisbon", "browser", "2,640 ms"],
             ["google.com/travel/hotels/Lisbon", "browser", "1,710 ms"],
             ["hotels.com/search?destination=Lisbon", "browser", "1,950 ms"],
           ],
@@ -285,37 +285,39 @@
         {
           id: "s4",
           tool: "Claude Code",
-          prompt: "Find me a gravel bike on Facebook Marketplace under $900",
+          mode: "Claude Code · signed in, in your own browser",
+          prompt: "Which of my orders can I still send back?",
           reads: [
-            ["facebook.com/marketplace/chicago/search", "unblocker", "2,870 ms"],
-            ["facebook.com/marketplace/item/4471…", "unblocker", "2,240 ms"],
-            ["facebook.com/marketplace/item/9038…", "unblocker", "2,410 ms"],
+            ["outfitter.example/account/orders", "your browser", "1,180 ms"],
+            ["outfitter.example/account/returns", "your browser", "960 ms"],
           ],
-          best: { title: "Gravel bike, 56 cm", sub: "2021 aluminium frame · 1×11 drivetrain<br>listed 2 hours ago · 3.1 miles away", price: "$780", unit: "asking" },
+          tag: "Answer",
+          also: "Also on the page",
+          best: { title: "Trail boots, size 10", sub: "ordered Dec 2 · delivered Dec 6<br>return window open until Mon Dec 28", price: "5", unit: "days left" },
           alts: [
-            ["Steel all-road, 54 cm", "listed yesterday · 7 miles", "$650"],
-            ["Carbon gravel, 58 cm", "needs tires · 12 miles", "$895"],
+            ["Rain shell", "return window closed", "closed"],
+            ["Camp stove", "arrives Thursday", "Thu"],
           ],
-          why: "<b>Why this one:</b> your size, the newest<br>listing, and $120 under budget.",
+          why: "<b>Stays with you:</b> the page is read on<br>your computer. You approve each site.",
         },
       ];
 
       function buildScene(example, index) {
         const reads = example.reads.map((r) =>
-          `<div class="read"><span class="tool">scrape</span><span class="url">${r[0]}</span>` +
+          `<div class="read"><span class="tool">${example.mode ? "signed in" : "scrape"}</span><span class="url">${r[0]}</span>` +
           `<span class="status"><span class="wait">reading…</span><span class="done"><b>200</b> · ${r[1]} · ${r[2]}</span></span></div>`).join("");
         const alts = example.alts.map((a) =>
           `<div class="alt"><div><strong>${a[0]}</strong><em>${a[1]}</em></div><span class="p">${a[2]}</span></div>`).join("");
         document.getElementById(example.id).innerHTML =
-          `<div class="head"><p class="mode label"><span class="dot"></span>${example.tool} · with Realtime Fetch</p>` +
+          `<div class="head"><p class="mode label"><span class="dot"></span>${example.mode || example.tool + " · with Realtime Fetch"}</p>` +
           `<p class="note label">Example · results illustrative</p></div>` +
           `<div class="window">` +
           `<div class="bar label"><span class="badge">${example.tool}</span><span>prompt 0${index + 1} / 05</span><span class="right">fetched just now</span></div>` +
           `<div class="ask"><span class="k">&gt;</span><span class="typed">${example.prompt}</span><span class="caret"></span></div>` +
-          `<div class="reads"><p class="top label"><span>Pages read live</span><span class="cost">3 pages · $0.03</span></p>${reads}</div>` +
-          `<div class="answer"><div class="best"><span class="tag label">Best match</span><h2>${example.best.title}</h2>` +
+          `<div class="reads"><p class="top label"><span>Pages read live</span><span class="cost">${example.reads.length} pages · $0.0${example.reads.length}</span></p>${reads}</div>` +
+          `<div class="answer"><div class="best"><span class="tag label">${example.tag || "Best match"}</span><h2>${example.best.title}</h2>` +
           `<p class="sub">${example.best.sub}</p><p class="price">${example.best.price}<small>${example.best.unit}</small></p></div>` +
-          `<div class="alts"><p class="label">Also found</p>${alts}<p class="why">${example.why}</p></div></div>` +
+          `<div class="alts"><p class="label">${example.also || "Also found"}</p>${alts}<p class="why">${example.why}</p></div></div>` +
           `</div>`;
       }
       EXAMPLES.forEach(buildScene);
