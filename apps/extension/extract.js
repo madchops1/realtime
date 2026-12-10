@@ -149,7 +149,8 @@
     const base = document.baseURI;
     const doc = document.cloneNode(true);
     const meta = (selector) => doc.querySelector(selector)?.getAttribute('content')?.trim() || undefined;
-    let title = meta('meta[property="og:title"]') ?? (document.title.trim() || undefined);
+    // The page's own title first: behind a login the sharing title is often the site's tagline.
+    let title = document.title.trim() || meta('meta[property="og:title"]');
 
     // Make every link and image absolute so the markdown is usable away from the page.
     const links = new Set();
@@ -160,8 +161,18 @@
       if (abs.startsWith('http')) links.add(abs);
     }
     for (const img of doc.querySelectorAll('img[src]')) {
-      const abs = resolve(img.getAttribute('src'), base);
-      if (abs) img.setAttribute('src', abs);
+      const src = img.getAttribute('src');
+      const abs = resolve(src, base);
+      if (abs) {
+        img.setAttribute('src', abs);
+        continue;
+      }
+      // An image written into the page as data would fill the markdown with its encoding. Use the
+      // address a lazy-loading page keeps beside it, or leave the image out.
+      if (!/^\s*data:/i.test(src ?? '')) continue;
+      const real = resolve(img.getAttribute('data-src'), base);
+      if (real) img.setAttribute('src', real);
+      else img.remove();
     }
 
     const productData = productMarkdown(doc);
