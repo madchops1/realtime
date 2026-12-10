@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.madchops1/realtime",
+  "title": "Realtime Fetch",
+  "description": "Reads web pages live as clean markdown. With its browser extension, also pages you are signed in to.",
+  "repository": {
+    "url": "https://github.com/madchops1/realtime",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.realtimefetch.com/mcp"
+    }
+  ]
+}
