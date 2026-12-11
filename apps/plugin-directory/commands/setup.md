@@ -19,9 +19,4 @@ page as a test: each scrape is billed.
    one, with 100 free scrapes and no card. The full guide is at
    https://realtimefetch.com/docs#install-claude-code.
 
-4. Pages behind a login are optional. If the user asks about them, or `scrape_signed_in`
-   (`mcp__plugin_realtime_realtime-browser__scrape_signed_in`) is what they are trying to use, tell them
-   it needs the Realtime Fetch browser extension, with the steps at
-   https://realtimefetch.com/docs#signed-in. Do not call the tool as a test.
-
 Keep the reply short. Do not explain OAuth or how the plugin works unless the user asks.

@@ -1,7 +1,7 @@
 {
   "name": "realtime",
   "description": "Reads web pages in realtime with Realtime Fetch: URLs in your prompt are read as clean markdown, and a scrape tool is available for anything else. After installing, run /mcp and sign in with your realtimefetch.com account.",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "author": {
     "name": "madchops1"
   },

@@ -24,6 +24,31 @@ const manifest = JSON.parse(readFileSync(join(src, '.claude-plugin/plugin.json')
 manifest.description = manifest.description.replace(' With the Realtime Fetch browser extension, pages behind your login are read in your own browser.', '');
 writeFileSync(join(out, '.claude-plugin/plugin.json'), JSON.stringify(manifest, null, 2) + '\n');
 
+// The directory checks that the text names no MCP server the copy does not declare. The signed-in
+// tool belongs to the local helper, which is not here, so what is said about it is left out too.
+function rewrite(file, from, to) {
+  const path = join(out, file);
+  const text = readFileSync(path, 'utf8');
+  if (!from.test(text)) throw new Error(`${file}: the part about signed-in pages was not found; update this script`);
+  writeFileSync(path, text.replace(from, to));
+}
+rewrite(
+  'skills/realtime/SKILL.md',
+  /## Pages behind a login\n[\s\S]*?(?=## When it fails\n)/,
+  '## Pages behind a login\n\n`scrape` reads pages from Realtime Fetch\'s servers, so it only sees what a signed-out visitor sees.\nIf a page needs the user\'s login, say so; do not present its sign-in page as the content.\n\n',
+);
+rewrite(
+  'skills/realtime/SKILL.md',
+  /, when another fetch came back empty, blocked or out of date, or when the user asks for a page behind their login \(orders, saved items, a members' area\)\./,
+  ', or when another fetch came back empty, blocked or out of date.',
+);
+rewrite('commands/setup.md', /\n4\. Pages behind a login are optional\.[\s\S]*?Do not call the tool as a test\.\n/, '');
+for (const file of ['skills/realtime/SKILL.md', 'skills/read-docs/SKILL.md', 'commands/setup.md', 'commands/scrape.md']) {
+  if (/scrape_signed_in|realtime-browser|browser extension/i.test(readFileSync(join(out, file), 'utf8'))) {
+    throw new Error(`${file} still speaks of the signed-in tool or the extension`);
+  }
+}
+
 writeFileSync(
   join(out, '.mcp.json'),
   JSON.stringify(
