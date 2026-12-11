@@ -178,6 +178,40 @@ gemini mcp add --transport http realtime https://api.realtimefetch.com/mcp
 Then start Gemini CLI and run `/mcp auth realtime`. Sign in on the Realtime Fetch page that opens
 and choose **Allow**.
 
+### Cline
+
+In the Cline panel, open **MCP Servers**, then the **Remote Servers** tab:
+
+1. Server Name: `realtime`
+2. Server URL: `https://api.realtimefetch.com/mcp`
+3. Transport Type: **Streamable HTTP**
+4. Choose **Add Server**.
+
+Or add it to `cline_mcp_settings.json` yourself (**MCP Servers → Configure → Configure MCP
+Servers**). The `type` line is needed: without it Cline uses the older SSE transport.
+
+```json
+{
+  "mcpServers": {
+    "realtime": {
+      "type": "streamableHttp",
+      "url": "https://api.realtimefetch.com/mcp"
+    }
+  }
+}
+```
+
+Cline then asks you to sign in to the server. Sign in on the Realtime Fetch page that opens and
+choose **Allow**.
+
+In the Cline CLI:
+
+```sh
+cline mcp add realtime https://api.realtimefetch.com/mcp --transport http --yes
+```
+
+Then run `cline mcp`, choose **Authorize OAuth** and pick **realtime**.
+
 ### How signing in works
 
 Each tool signs in with OAuth: it gets its own token and never sees your API key. Rotating your key
@@ -205,6 +239,7 @@ Then add it to the tool's server entry:
 | VS Code | `"headers": { "Authorization": "Bearer ${REALTIME_API_KEY}" }` |
 | Codex | `--bearer-token-env-var REALTIME_API_KEY` on `codex mcp add` |
 | Gemini CLI | `--header "Authorization: Bearer $REALTIME_API_KEY"` on `gemini mcp add` |
+| Cline | `"headers": { "Authorization": "Bearer rt_live_..." }`, with the key itself in place of `rt_live_...` |
 
 ### Anything else
 
