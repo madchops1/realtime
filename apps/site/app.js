@@ -155,6 +155,42 @@
 
   noteSource();
 
+  // Visit counting with PostHog, in its cookieless mode: nothing is stored in this browser, no visitor
+  // is tied to an account, and there is no session recording. Off on the admin pages and on a
+  // developer's machine. Clicks are not recorded on the pages that show account details.
+  function initAnalytics() {
+    var cfg = RTF.posthog;
+    var path = window.location.pathname;
+    if (!cfg || !cfg.token || !cfg.host) return;
+    if (/^\/admin/.test(path) || /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) return;
+
+    // PostHog's own loader: queues calls until its script has arrived.
+    /* eslint-disable */
+    !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+    /* eslint-enable */
+
+    window.posthog.init(cfg.token, {
+      api_host: cfg.host,
+      defaults: '2026-08-30',
+      cookieless_mode: 'always',
+      person_profiles: 'never',
+      disable_session_recording: true,
+      autocapture: !/^\/(account|welcome)/.test(path),
+      // Stripe's checkout session id comes back on the address; it is not ours to pass on.
+      before_send: function (event) {
+        if (event && event.properties) {
+          ['$current_url', '$pathname', '$referrer', '$initial_current_url'].forEach(function (name) {
+            var value = event.properties[name];
+            if (typeof value === 'string') event.properties[name] = value.replace(/([?&])session_id=[^&#]*&?/, '$1').replace(/[?&]$/, '');
+          });
+        }
+        return event;
+      },
+    });
+  }
+
+  initAnalytics();
+
   function initCodeBlocks() {
     document.querySelectorAll('.code').forEach(function (block) {
       var pre = block.querySelector('pre');
