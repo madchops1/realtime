@@ -29,9 +29,12 @@ is kept for up to a week and pays for the next page you read.
 
 Works in Chrome, Edge, Brave and other Chromium browsers (version 120 or newer).
 
-1. Add the extension to your browser. Until it is listed in the Chrome Web Store, load it from this
-   folder: clone or download this repository, open `chrome://extensions`, turn on **Developer mode**,
-   choose **Load unpacked** and pick the `apps/extension` folder.
+1. Add the extension to your browser from the
+   [Chrome Web Store](https://chromewebstore.google.com/detail/realtime-fetch-signed-in/clogpoegkdenhnhbiogjdflpheconghc).
+   Edge and Brave install it from the same page; Edge asks you to allow extensions from other stores
+   first. To run it from source instead, open `chrome://extensions`, turn on **Developer mode**,
+   choose **Load unpacked** and pick this folder; a copy loaded this way still needs a permit from
+   the hosted service unless you change `permit-key.js` (see [SELF_HOST.md](../../SELF_HOST.md)).
 2. Install the Realtime Fetch plugin in Claude Code (`/plugin install realtime@realtime`) if you have
    not already. From version 1.3.0 it starts the local helper for you.
 3. The first time you ask for a signed-in page, a Realtime Fetch page opens in your browser. Sign in

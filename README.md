@@ -265,9 +265,9 @@ browser instead.
 - **Same price.** Each page delivered counts as one scrape on your account. Realtime Fetch is told
   only that a page was read, not which one.
 
-Until the extension is listed in the Chrome Web Store, load it from this repo: open
-`chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the
-`apps/extension` folder. The Claude Code plugin (1.3.0 or newer) starts the local helper and adds the
+Add the extension from the
+[Chrome Web Store](https://chromewebstore.google.com/detail/realtime-fetch-signed-in/clogpoegkdenhnhbiogjdflpheconghc).
+The Claude Code plugin (1.3.0 or newer) starts the local helper and adds the
 `scrape_signed_in` tool. Then ask: "read my saved listings at https://example.com/saved". The first
 time, a Realtime Fetch page opens so you can sign in and choose **Allow**.
 
