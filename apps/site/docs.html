@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Documentation — Realtime Fetch</title>
-<meta name="description" content="Install Realtime Fetch in Claude Code, Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and Windsurf, read pages behind your login with the browser extension, plus the HTTP API reference.">
+<meta name="description" content="Install Realtime Fetch in Claude Code, Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI, Windsurf and Cline, read pages behind your login with the browser extension, plus the HTTP API reference.">
 <link rel="canonical" href="https://realtimefetch.com/docs">
 <meta name="theme-color" content="#1b3bff">
 <meta property="og:title" content="Documentation — Realtime Fetch">
-<meta property="og:description" content="Install Realtime Fetch in Claude Code, Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and Windsurf, read pages behind your login with the browser extension, plus the HTTP API reference.">
+<meta property="og:description" content="Install Realtime Fetch in Claude Code, Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI, Windsurf and Cline, read pages behind your login with the browser extension, plus the HTTP API reference.">
 <meta property="og:type" content="website">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/styles.css">
@@ -45,6 +45,7 @@
           <li><a href="#install-codex">Codex</a></li>
           <li><a href="#install-gemini">Gemini CLI</a></li>
           <li><a href="#install-windsurf">Windsurf</a></li>
+          <li><a href="#install-cline">Cline</a></li>
           <li><a href="#connected-apps">How signing in works</a></li>
           <li><a href="#plugin-settings">Plugin settings</a></li>
         </ul>
@@ -170,6 +171,21 @@ url = "https://api.realtimefetch.com/mcp"</code></pre></div>
   }
 }</code></pre></div>
 
+    <h3 id="install-cline">Cline</h3>
+    <p>In the Cline panel, open <strong>MCP Servers</strong>, then the <strong>Remote Servers</strong> tab. Enter the server name <code>realtime</code> and the URL <code>https://api.realtimefetch.com/mcp</code>, choose the transport type <strong>Streamable HTTP</strong>, then choose <strong>Add Server</strong>.</p>
+    <p>Or add it to <code>cline_mcp_settings.json</code> yourself (<strong>MCP Servers → Configure → Configure MCP Servers</strong>). The <code>type</code> line is needed: without it Cline uses the older SSE transport.</p>
+    <div class="code"><div class="code-head"><span>cline_mcp_settings.json</span></div><pre><code>{
+  "mcpServers": {
+    "realtime": {
+      "type": "streamableHttp",
+      "url": "https://api.realtimefetch.com/mcp"
+    }
+  }
+}</code></pre></div>
+    <p>Cline then asks you to sign in to the server. Sign in on the Realtime Fetch page that opens and choose <strong>Allow</strong>.</p>
+    <p>In the Cline CLI, add the server, then run <code>cline mcp</code>, choose <strong>Authorize OAuth</strong> and pick <strong>realtime</strong>:</p>
+    <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>cline mcp add realtime https://api.realtimefetch.com/mcp --transport http --yes</code></pre></div>
+
     <h3 id="install-key">Use your API key instead</h3>
     <p>Any tool can send your API key in place of the browser sign-in. The key is shown once, right after you sign up; if you did not keep it, rotate it on the <a href="/account">account page</a>. Set it in your shell profile (<code>~/.zshrc</code> or <code>~/.bashrc</code>) and restart the tool:</p>
     <div class="code"><div class="code-head"><span>Shell</span></div><pre><code>export REALTIME_API_KEY="rt_live_..."</code></pre></div>
@@ -182,6 +198,7 @@ url = "https://api.realtimefetch.com/mcp"</code></pre></div>
         <tr><th scope="row">VS Code</th><td><code>"headers": { "Authorization": "Bearer ${REALTIME_API_KEY}" }</code>. Only the braced form is expanded.</td></tr>
         <tr><th scope="row">Codex</th><td><code>--bearer-token-env-var REALTIME_API_KEY</code> on <code>codex mcp add</code>, or <code>bearer_token_env_var = "REALTIME_API_KEY"</code> in <code>config.toml</code></td></tr>
         <tr><th scope="row">Gemini CLI</th><td><code>--header "Authorization: Bearer $REALTIME_API_KEY"</code> on <code>gemini mcp add</code></td></tr>
+        <tr><th scope="row">Cline</th><td><code>"headers": { "Authorization": "Bearer rt_live_..." }</code>, with the key itself in place of <code>rt_live_...</code></td></tr>
       </tbody>
     </table></div>
 
