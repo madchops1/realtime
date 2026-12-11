@@ -243,6 +243,7 @@ export REALTIME_HOOK_MAX_CHARS=20000  # characters of each page added to context
       <li>The first time you ask for a signed-in page, a Realtime Fetch page opens in your browser. Sign in and choose <strong>Allow</strong>, so the pages you read are counted on your account. If <code>REALTIME_API_KEY</code> is set, that key is used and this step is skipped.</li>
     </ol>
     <p>Click the extension's icon to open its settings. <strong>Connection</strong> shows <strong>Connected</strong> once your AI tool is running.</p>
+    <p id="signed-in-switch"><strong>Loaded the extension from a folder before it was in the store?</strong> The helper stays paired with that first copy and turns the store copy away, so results say <code>NO_EXTENSION</code>. Remove the old copy at <code>chrome://extensions</code>, then make the helper forget it: run <code>node /full/path/to/realtime/apps/plugin/local/server.mjs --forget</code>, or delete the file <code>.realtimefetch/local.json</code> in your home folder. Ask for a page again and the helper pairs with the store copy. It may ask you to sign in to Realtime Fetch once more.</p>
     <h3 id="signed-in-other-tools">Other AI tools</h3>
     <p>Signed-in pages work in any AI tool that can run a local MCP server, such as Cursor, VS Code, Codex, Gemini CLI, Windsurf and Cline. A tool that connects only to remote servers, such as ChatGPT or Claude on the web, cannot read them. The helper is one file with no dependencies and needs Node 18 or newer.</p>
     <ol>
@@ -263,7 +264,7 @@ export REALTIME_HOOK_MAX_CHARS=20000  # characters of each page added to context
     <div class="table-wrap"><table>
       <thead><tr><th scope="col">Result</th><th scope="col">Meaning</th></tr></thead>
       <tbody>
-        <tr><th scope="row"><code>NO_EXTENSION</code></th><td>The extension is not installed, or the browser is closed. Opening the extension's settings connects it straight away.</td></tr>
+        <tr><th scope="row"><code>NO_EXTENSION</code></th><td>The extension is not installed, or the browser is closed. Opening the extension's settings connects it straight away. If you replaced one copy of the extension with another, <a href="#signed-in-switch">make the helper forget the old one</a>.</td></tr>
         <tr><th scope="row"><code>NOT_APPROVED</code></th><td>You chose not to allow the site, or did not answer within 2 minutes.</td></tr>
         <tr><th scope="row"><code>BLOCKED_SITE</code></th><td>The site is an email, banking, health or account-security site. Unblock it in the extension's settings if you are sure.</td></tr>
         <tr><th scope="row"><code>RATE_LIMITED</code></th><td>60 pages on that site were read in the last hour.</td></tr>
