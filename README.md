@@ -271,8 +271,9 @@ The Claude Code plugin (1.3.0 or newer) starts the local helper and adds the
 `scrape_signed_in` tool. Then ask: "read my saved listings at https://example.com/saved". The first
 time, a Realtime Fetch page opens so you can sign in and choose **Allow**.
 
-[apps/extension/README.md](apps/extension/README.md) has the setup for other AI tools and explains
-how it works.
+In another AI tool that can run a local MCP server, such as Cursor, VS Code or Codex, add the helper
+with `npx -y realtimefetch-browser`. [apps/extension/README.md](apps/extension/README.md) has that
+setup and explains how it works.
 
 ## Use the API
 

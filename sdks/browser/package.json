@@ -1,0 +1,37 @@
+{
+  "name": "realtimefetch-browser",
+  "version": "0.2.0",
+  "description": "Realtime Fetch local helper: an MCP server that lets your AI tool read pages you are signed in to, in your own browser, through the Realtime Fetch browser extension.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "realtimefetch-browser": "server.mjs"
+  },
+  "files": [
+    "server.mjs"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "prepack": "node -e \"require('node:fs').copyFileSync('../../apps/plugin/local/server.mjs','server.mjs')\"",
+    "test": "npm run prepack && node --check server.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "modelcontextprotocol",
+    "scraping",
+    "markdown",
+    "llm",
+    "ai",
+    "browser",
+    "realtime fetch"
+  ],
+  "homepage": "https://realtimefetch.com/docs#signed-in",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/madchops1/realtime.git",
+    "directory": "sdks/browser"
+  }
+}

@@ -243,17 +243,17 @@ export REALTIME_HOOK_MAX_CHARS=20000  # characters of each page added to context
       <li>The first time you ask for a signed-in page, a Realtime Fetch page opens in your browser. Sign in and choose <strong>Allow</strong>, so the pages you read are counted on your account. If <code>REALTIME_API_KEY</code> is set, that key is used and this step is skipped.</li>
     </ol>
     <p>Click the extension's icon to open its settings. <strong>Connection</strong> shows <strong>Connected</strong> once your AI tool is running.</p>
-    <p id="signed-in-switch"><strong>Loaded the extension from a folder before it was in the store?</strong> The helper stays paired with that first copy and turns the store copy away, so results say <code>NO_EXTENSION</code>. Remove the old copy at <code>chrome://extensions</code>, then make the helper forget it: run <code>node /full/path/to/realtime/apps/plugin/local/server.mjs --forget</code>, or delete the file <code>.realtimefetch/local.json</code> in your home folder. Ask for a page again and the helper pairs with the store copy. It may ask you to sign in to Realtime Fetch once more.</p>
+    <p id="signed-in-switch"><strong>Loaded the extension from a folder before it was in the store?</strong> The helper stays paired with that first copy and turns the store copy away, so results say <code>NO_EXTENSION</code>. Remove the old copy at <code>chrome://extensions</code>, then make the helper forget it: run <code>npx -y realtimefetch-browser --forget</code>, or delete the file <code>.realtimefetch/local.json</code> in your home folder. Ask for a page again and the helper pairs with the store copy. It may ask you to sign in to Realtime Fetch once more.</p>
     <h3 id="signed-in-other-tools">Other AI tools</h3>
-    <p>Signed-in pages work in any AI tool that can run a local MCP server, such as Cursor, VS Code, Codex, Gemini CLI, Windsurf and Cline. A tool that connects only to remote servers, such as ChatGPT or Claude on the web, cannot read them. The helper is one file with no dependencies and needs Node 18 or newer.</p>
+    <p>Signed-in pages work in any AI tool that can run a local MCP server, such as Cursor, VS Code, Codex, Gemini CLI, Windsurf and Cline. A tool that connects only to remote servers, such as ChatGPT or Claude on the web, cannot read them. The helper is the <a href="https://www.npmjs.com/package/realtimefetch-browser">realtimefetch-browser</a> package on npm. It has no dependencies and needs Node 18 or newer; <code>npx</code> downloads and runs it, so there is nothing to install first.</p>
     <ol>
-      <li>Add the extension as in step 1 above. Then get the helper: <a href="https://github.com/madchops1/realtime/archive/refs/heads/main.zip">download the repository as a zip</a> and unzip it, or run <code>git clone https://github.com/madchops1/realtime.git</code>. The helper is the file <code>apps/plugin/local/server.mjs</code> in that folder.</li>
-      <li>Add the helper to your tool's MCP configuration, next to the <code>realtime</code> server from the <a href="#install">install steps</a>. Use the full path to the file on your computer:
+      <li>Add the extension as in step 1 above.</li>
+      <li>Add the helper to your tool's MCP configuration, next to the <code>realtime</code> server from the <a href="#install">install steps</a>:
     <div class="code"><div class="code-head"><span>MCP configuration</span></div><pre><code>{
   "mcpServers": {
     "realtime-browser": {
-      "command": "node",
-      "args": ["/full/path/to/realtime/apps/plugin/local/server.mjs"]
+      "command": "npx",
+      "args": ["-y", "realtimefetch-browser"]
     }
   }
 }</code></pre></div></li>

@@ -44,14 +44,16 @@ Works in Chrome, Edge, Brave and other Chromium browsers (version 120 or newer).
 Click the extension's icon to open its settings. **Connection** shows **Connected** once your AI
 tool is running.
 
-For another AI tool that can run a local MCP server, add the helper yourself (Node 18 or newer):
+For another AI tool that can run a local MCP server, add the helper yourself. It is the
+[realtimefetch-browser](https://www.npmjs.com/package/realtimefetch-browser) package on npm
+(Node 18 or newer), so there is nothing to download first:
 
 ```json
 {
   "mcpServers": {
     "realtime-browser": {
-      "command": "node",
-      "args": ["/path/to/realtime/apps/plugin/local/server.mjs"]
+      "command": "npx",
+      "args": ["-y", "realtimefetch-browser"]
     }
   }
 }
@@ -92,7 +94,7 @@ Safeguards in the connection:
   first extension to connect is remembered, and others are refused.
 - The extension remembers the first helper it met and refuses any other, so another program that
   takes the port cannot ask for pages. **Forget helper** in the settings resets this, and
-  `node apps/plugin/local/server.mjs --forget` resets the helper's side.
+  `npx -y realtimefetch-browser --forget` resets the helper's side.
 - Allowing a site grants Chrome's own site permission for that one host. Without it the extension
   cannot read the page at all.
 - The helper's sign-in to Realtime Fetch is kept in `~/.realtimefetch/local.json`, readable only by
