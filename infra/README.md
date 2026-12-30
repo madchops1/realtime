@@ -91,7 +91,13 @@ put github-client-secret 'YOUR_GITHUB_CLIENT_SECRET'
 - **Limits:** 120 requests per minute and 50,000 scrapes per month per account
   (`RATE_LIMIT_PER_MINUTE`, `MONTHLY_SCRAPE_LIMIT`), and 100 concurrent scrapes overall
   (`MAX_CONCURRENT_SCRAPES` in `stack.ts`).
-- **Spend shutoff:** when the AWS account's actual spend for a month passes $150
+- **Spend budgets:** the AWS account holds other projects, so the budgets count only resources
+  tagged `project=realtimefetch`, a tag the app puts on everything it deploys. That tag has to be
+  active as a cost allocation tag: once it shows up in Billing (up to a day after the first deploy
+  that adds it), run `aws ce update-cost-allocation-tags-status --cost-allocation-tags-status TagKey=project,Status=Active`.
+  Domain registration is not taggable and is not counted. Warnings go to `OPS_EMAIL` at 50%, 80%
+  and 100% of $50 a month (`SPEND_ALERT_USD`), and when the forecast passes $50.
+- **Spend shutoff:** when Realtime Fetch's actual AWS spend for a month passes $150
   (`SPEND_SHUTOFF_USD` in `stack.ts`), the `SpendPauser` function sets the API's reserved
   concurrency to 0. The API then answers nothing, and the vendors it pays per request are not
   called; the site stays up. A notice goes to the address in `OPS_EMAIL`. AWS updates billing data

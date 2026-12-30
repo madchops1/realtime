@@ -31,12 +31,21 @@ const SSM_PREFIX = '/realtimefetch';
 /** Hard ceiling on simultaneous scrapes, and so on what a runaway client can cost. */
 const MAX_CONCURRENT_SCRAPES = 100;
 /**
- * When the AWS account's actual spend in a month passes this many dollars, the API is paused: its
+ * When Realtime Fetch's actual AWS spend in a month passes this many dollars, the API is paused: its
  * reserved concurrency is set to 0, so it answers nothing and runs up no bills (AWS, or the vendors
  * it pays per request). The site stays up. It stays paused until someone resumes it by hand; see
  * infra/README.md. AWS updates billing data a few times a day, so the pause can come hours late.
  */
 const SPEND_SHUTOFF_USD = 150;
+/** Monthly Realtime Fetch spend that sends warnings (at half, 80% and all of it, and when the forecast passes it). */
+const SPEND_ALERT_USD = 50;
+/**
+ * The AWS account holds other projects too, so both budgets count only costs carrying this tag,
+ * which every resource of this app gets. The tag must be activated as a cost allocation tag in
+ * Billing (see infra/README.md); until then the budgets see no cost at all.
+ */
+const COST_TAG = { key: 'project', value: 'realtimefetch' };
+const COST_FILTER = { TagKeyValue: [`user:${COST_TAG.key}$${COST_TAG.value}`] };
 /** Where the stack sends the notice that the API was paused. */
 const OPS_EMAIL = 'support@realtimefetch.com';
 /**
@@ -416,6 +425,7 @@ exports.handler = async (event) => {
         budgetType: 'COST',
         timeUnit: 'MONTHLY',
         budgetLimit: { amount: SPEND_SHUTOFF_USD, unit: 'USD' },
+        costFilters: COST_FILTER,
       },
       notificationsWithSubscribers: [
         {
@@ -423,6 +433,20 @@ exports.handler = async (event) => {
           subscribers: [{ subscriptionType: 'SNS', address: spendShutoff.topicArn }],
         },
       ],
+    });
+    const warn = (notificationType: string, threshold: number) => ({
+      notification: { notificationType, comparisonOperator: 'GREATER_THAN', threshold, thresholdType: 'PERCENTAGE' },
+      subscribers: [{ subscriptionType: 'EMAIL', address: OPS_EMAIL }],
+    });
+    new budgets.CfnBudget(this, 'SpendAlertBudget', {
+      budget: {
+        budgetName: 'Realtime Fetch monthly spend',
+        budgetType: 'COST',
+        timeUnit: 'MONTHLY',
+        budgetLimit: { amount: SPEND_ALERT_USD, unit: 'USD' },
+        costFilters: COST_FILTER,
+      },
+      notificationsWithSubscribers: [warn('ACTUAL', 50), warn('ACTUAL', 80), warn('ACTUAL', 100), warn('FORECASTED', 100)],
     });
 
     new cdk.CfnOutput(this, 'SiteUrl', { value: `https://${DOMAIN}` });
@@ -434,6 +458,7 @@ exports.handler = async (event) => {
 }
 
 const app = new cdk.App();
+cdk.Tags.of(app).add(COST_TAG.key, COST_TAG.value);
 new RealtimeFetchStack(app, 'RealtimeFetch', {
   env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: 'us-east-1' },
   description: 'Realtime Fetch: scraping API, billing pipeline and site',
