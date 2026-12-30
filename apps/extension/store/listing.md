@@ -38,7 +38,7 @@ What it does not do
 • It does not read any site you have not allowed.
 
 What you need
-• The Realtime Fetch plugin for Claude Code, or another AI tool that can run a local MCP server. The plugin starts a small helper program on your computer that the extension talks to. Setup: https://realtimefetch.com/docs#signed-in
+• A small helper program on your computer that the extension talks to. The Realtime Fetch plugin for Claude Code starts it for you. In another AI tool that can run a local MCP server, such as Cursor, VS Code, Codex or Gemini CLI, add it as an MCP server with the command: npx -y realtimefetch-browser (it needs Node 18 or newer). Setup: https://realtimefetch.com/docs#signed-in
 • A Realtime Fetch account. Each page delivered counts as one scrape (your first 100 are free, then $0.01 each). To count it, the helper tells Realtime Fetch only that a page is being read, not which page.
 
 The extension and the helper are open source: https://github.com/madchops1/realtime
