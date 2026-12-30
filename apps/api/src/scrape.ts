@@ -278,11 +278,15 @@ async function fetchAndExtract(req: Parsed): Promise<FullResult> {
   return best;
 }
 
-/** After a second look: is the rendered page the one to return? Not when it is thin, or far shorter than the plain one. */
+/** What a reader gets from the markdown: the addresses of images and links take room and say nothing. */
+const readable = (markdown: string) =>
+  markdown.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\]\([^)]*\)/g, ']').length;
+
+/** After a second look: is the rendered page the one to return? Not when it is thin, or reads as far less than the plain one. */
 export function preferRendered(plain: { markdown: string }, rendered: { markdown: string }): boolean {
   return (
     rendered.markdown.length >= THIN_CONTENT_CHARS &&
-    rendered.markdown.length >= plain.markdown.length * SECOND_LOOK_KEEPS
+    readable(rendered.markdown) >= readable(plain.markdown) * SECOND_LOOK_KEEPS
   );
 }
 

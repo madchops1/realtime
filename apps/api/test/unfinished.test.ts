@@ -58,6 +58,10 @@ describe('preferRendered', () => {
     // Real values often take less room than the placeholders they replace.
     assert.equal(preferRendered(plain, { markdown: 'y'.repeat(1300) }), true);
   });
+  it('compares what can be read, not the addresses of images and links', () => {
+    const padded = { markdown: '![Dial](https://example.com/themes/custom/images/dial_black_circle_top.svg) '.repeat(30) + 'Not Available '.repeat(30) };
+    assert.equal(preferRendered(padded, { markdown: 'PM10 53 Moderate. Ozone 32 Good. PM2.5 16 Good. '.repeat(10) }), true);
+  });
   it('keeps the plain page when the browser was shown far less, or next to nothing', () => {
     assert.equal(preferRendered(plain, { markdown: 'y'.repeat(600) }), false);
     assert.equal(preferRendered({ markdown: 'x'.repeat(250) }, { markdown: 'y'.repeat(150) }), false);
