@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Realtime Fetch local helper: an MCP server (stdio) with one tool, scrape_signed_in, which reads a
-// page in the user's own browser through the Realtime Fetch browser extension. The page is loaded
-// in the user's signed-in session and turned into markdown inside the browser. The page and its
-// address are never sent to realtimefetch.com, and this helper never sees a password or a cookie
-// of the site being read.
+// Realtime Fetch local helper: an MCP server (stdio) with two tools that work in the user's own
+// browser through the Realtime Fetch browser extension. scrape_signed_in reads a page: it is loaded
+// in the user's signed-in session and turned into markdown inside the browser. download_video saves
+// a video from a page to the user's Downloads folder. The page, the video and their addresses are
+// never sent to realtimefetch.com, and this helper never sees a password or a cookie of the site.
 //
-// Each page delivered is counted as one scrape on the user's Realtime Fetch account. Before a page
+// Each page delivered, and each video saved, is counted as one scrape on the user's Realtime Fetch account. Before a page
 // is read, the helper asks the API to count one page (POST /v1/local-read with an empty body) and
 // gets back a signed permit. The extension reads a page only with a valid, unused permit, so
 // changing this file does not get a page for free. A permit that was not spent, because the page
@@ -29,7 +29,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const PORT = Number.parseInt(process.env.REALTIME_LOCAL_PORT ?? '', 10) || 47821;
 const STATE_DIR = process.env.REALTIME_LOCAL_DIR || join(homedir(), '.realtimefetch');
 const STATE_FILE = join(STATE_DIR, 'local.json');
@@ -37,6 +37,10 @@ const STATE_FILE = join(STATE_DIR, 'local.json');
 const CONNECT_WAIT_MS = Number.parseInt(process.env.REALTIME_LOCAL_CONNECT_WAIT_MS ?? '', 10) || 40_000;
 /** Covers the user answering the approval prompt (2 minutes) and the page loading. */
 const READ_TIMEOUT_MS = 170_000;
+/** A video: the approval prompt, the page loading, and the file arriving or a stream being joined. */
+const DOWNLOAD_TIMEOUT_MS = 660_000;
+/** The first extension version that saves videos. */
+const DOWNLOAD_NEEDS_EXTENSION = '0.4.0';
 const MAX_FRAME_BYTES = 32 * 1024 * 1024;
 const DEFAULT_MAX_CHARS = 50_000;
 const EXTENSION_ORIGIN = /^(chrome|moz)-extension:\/\/[a-z0-9-]+$/i;
@@ -190,6 +194,7 @@ function onExtensionMessage(connection, origin, message) {
     const state = loadState();
     if (!state.extensionOrigin) saveState({ ...state, extensionOrigin: origin });
     connection.ready = true;
+    connection.version = typeof message.version === 'string' ? message.version : '0';
     extensions.add(connection);
     for (const wake of waiters) wake();
     waiters = [];
@@ -235,13 +240,14 @@ function becomeOwner() {
   });
 }
 
-/** POST /read from another helper on this machine. Web pages cannot call it: they have no token. */
+/** POST /read or /download from another helper on this machine. Web pages cannot call it: they have no token. */
 function onPeerRequest(req, res) {
   const reply = (status, body) => {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
   };
-  if (req.method !== 'POST' || req.url !== '/read') return reply(404, { error: 'not found' });
+  const type = req.method === 'POST' ? { '/read': 'read', '/download': 'download' }[req.url] : undefined;
+  if (!type) return reply(404, { error: 'not found' });
   if (req.headers.origin || !sameToken(req.headers['x-realtime-token'])) return reply(403, { error: 'forbidden' });
   let body = '';
   req.on('data', (chunk) => {
@@ -250,34 +256,48 @@ function onPeerRequest(req, res) {
   });
   req.on('end', async () => {
     try {
-      reply(200, await readHere(JSON.parse(body)));
+      reply(200, await askHere(type, JSON.parse(body)));
     } catch (err) {
       reply(400, { ok: false, code: 'BAD_REQUEST', message: err.message });
     }
   });
 }
 
-/** Sends a read to the extension connected to this process. */
-async function readHere(input) {
+const olderThan = (version, wanted) => {
+  const [a, b] = [version, wanted].map((v) => String(v).split('.').map((n) => Number.parseInt(n, 10) || 0));
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+  return false;
+};
+
+/** Sends a request ('read' or 'download') to the extension connected to this process. */
+async function askHere(type, input) {
   if (!(await waitForExtension(CONNECT_WAIT_MS))) {
     return { ok: false, code: 'NO_EXTENSION', message: 'The Realtime Fetch browser extension is not connected.' };
+  }
+  const extension = firstExtension();
+  if (type === 'download' && olderThan(extension.version, DOWNLOAD_NEEDS_EXTENSION)) {
+    return { ok: false, code: 'EXTENSION_OUTDATED', message: `Saving videos needs version ${DOWNLOAD_NEEDS_EXTENSION} or newer of the Realtime Fetch browser extension; version ${extension.version} is installed.` };
   }
   const id = randomBytes(8).toString('hex');
   const result = new Promise((resolve) => {
     pending.set(id, resolve);
     setTimeout(() => {
       if (pending.delete(id)) resolve({ ok: false, code: 'TIMEOUT', message: 'The browser did not answer in time.' });
-    }, READ_TIMEOUT_MS);
+    }, type === 'download' ? DOWNLOAD_TIMEOUT_MS : READ_TIMEOUT_MS).unref();
   });
-  firstExtension().send({ type: 'read', id, url: input.url, onlyMainContent: input.onlyMainContent !== false, includeLinks: input.includeLinks === true, permit: input.permit });
+  extension.send(
+    type === 'download'
+      ? { type, id, url: input.url, index: input.index, permit: input.permit }
+      : { type, id, url: input.url, onlyMainContent: input.onlyMainContent !== false, includeLinks: input.includeLinks === true, permit: input.permit },
+  );
   return result;
 }
 
-function readThroughOwner(input) {
+function askThroughOwner(type, input) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(input);
     const req = httpRequest(
-      { host: '127.0.0.1', port: PORT, path: '/read', method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'x-realtime-token': loadState().token } },
+      { host: '127.0.0.1', port: PORT, path: `/${type}`, method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'x-realtime-token': loadState().token } },
       (res) => {
         let text = '';
         res.setEncoding('utf8');
@@ -291,23 +311,28 @@ function readThroughOwner(input) {
         });
       },
     );
-    req.setTimeout(READ_TIMEOUT_MS + CONNECT_WAIT_MS + 5_000, () => req.destroy(new Error('timed out')));
+    req.setTimeout((type === 'download' ? DOWNLOAD_TIMEOUT_MS : READ_TIMEOUT_MS) + CONNECT_WAIT_MS + 5_000, () => req.destroy(new Error('timed out')));
     req.on('error', reject);
     req.end(body);
   });
 }
 
-async function read(input) {
-  if (await becomeOwner()) return readHere(input);
+/** Has the extension do one thing, through whichever helper on this computer holds the port. */
+async function ask(type, input) {
+  if (await becomeOwner()) return askHere(type, input);
   try {
-    const result = await readThroughOwner(input);
+    const result = await askThroughOwner(type, input);
     if (result?.error === 'forbidden') {
       return { ok: false, code: 'PORT_IN_USE', message: `Another program is using port ${PORT} on this computer.` };
+    }
+    if (result?.error === 'not found') {
+      // The helper that holds the port was started by a session with an older plugin.
+      return { ok: false, code: 'HELPER_OUTDATED', message: 'Another AI tool session on this computer is running an older Realtime Fetch helper, which cannot do this.' };
     }
     return result;
   } catch (err) {
     // The owner went away between the two steps: take over.
-    if (await becomeOwner()) return readHere(input);
+    if (await becomeOwner()) return askHere(type, input);
     return { ok: false, code: 'PORT_IN_USE', message: `Could not reach the helper on port ${PORT}: ${err.message}.` };
   }
 }
@@ -555,14 +580,49 @@ const NEXT_STEP = {
   PAYMENT_REQUIRED: 'Point the user to https://realtimefetch.com/account.',
   RATE_LIMITED_ACCOUNT: 'Tell the user which limit was hit; do not retry in a loop.',
   QUOTA_EXCEEDED: 'Tell the user which limit was hit; do not retry in a loop.',
+  NO_VIDEO: 'If the user must be signed in to see the video, ask them to sign in to the site in their browser, then try once more. A video in a player embedded from another site has to be asked for at that player\'s own address.',
+  DRM_PROTECTED: 'Tell the user this video is protected and cannot be saved. Do not look for another way to get it.',
+  STREAM_NOT_SUPPORTED: 'Tell the user this kind of stream cannot be saved yet. Nothing was counted.',
+  LIVE_STREAM: 'Tell the user that a live stream cannot be saved. Nothing was counted.',
+  SITE_NOT_SUPPORTED: 'Tell the user that videos on this site are not saved, under the site\'s terms. Do not look for another way to get it.',
+  TOO_LARGE: 'Tell the user the video is too large or too slow to save this way. Nothing was counted.',
+  DOWNLOAD_FAILED: 'Nothing was counted. Try once more; if it fails again, tell the user.',
+  NOT_A_VIDEO: 'The site may want the user signed in. Ask them to open the page in their browser and sign in, then try once more.',
+  EXTENSION_OUTDATED: 'Tell the user to update the Realtime Fetch extension: open chrome://extensions, turn on Developer mode and choose Update, or wait for the browser to update it.',
+  HELPER_OUTDATED: 'Tell the user to update the Realtime Fetch plugin and restart their other AI tool sessions.',
 };
 
-function format(url, result, maxChars = DEFAULT_MAX_CHARS) {
-  if (!result?.ok) {
-    const code = result?.code ?? 'ERROR';
-    const text = [`Could not read ${url} in the signed-in browser.`, `${code}: ${String(result?.message ?? 'unknown error').replace(/\.$/, '')}.`, NEXT_STEP[code]].filter(Boolean).join(' ');
-    return { isError: true, content: [{ type: 'text', text }] };
+const failed = (what, result) => {
+  const code = result?.code ?? 'ERROR';
+  const text = [what, `${code}: ${String(result?.message ?? 'unknown error').replace(/\.$/, '')}.`, NEXT_STEP[code]].filter(Boolean).join(' ');
+  return { isError: true, content: [{ type: 'text', text }] };
+};
+
+const megabytes = (bytes) => `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+const describe = (video) => [video.kind === 'hls' ? 'stream' : 'file', video.width && `${video.width}x${video.height}`, video.seconds && `${video.seconds} s`].filter(Boolean).join(', ');
+
+function formatDownload(url, result) {
+  if (!result?.ok) return failed(`Could not save a video from ${url}.`, result);
+  const video = result.video ?? {};
+  const lines = [
+    `# Saved a video from ${result.title || result.url}`,
+    `File: ${video.path}`,
+    `Size: ${megabytes(video.bytes ?? 0)}${video.complete ? '' : video.totalBytes ? ` of ${megabytes(video.totalBytes)} so far` : ' so far'} (${[video.format, describe(video)].filter(Boolean).join(', ')})`,
+    `Page: ${result.url}`,
+    `Video address: ${video.url}`,
+    `Saved: ${result.readAt} through the user's own browser. ${result.counted ? 'Counted as one scrape; the video and its address were not sent to Realtime Fetch.' : 'Not counted, and not sent to Realtime Fetch.'}`,
+  ];
+  if (!video.complete) lines.push('', '[The download is still running in the user\'s browser. The file is complete once the browser\'s downloads list shows it as finished.]');
+  if (video.format === 'ts') lines.push('', '[This stream was saved as an MPEG-TS file (.ts). VLC and most editors play it; some players want it converted to MP4 first.]');
+  const others = (result.videos ?? []).filter((v) => v.url !== video.url);
+  if (others.length) {
+    lines.push('', '## Other videos on this page', 'Ask again with `index` to save one of these. Each video saved is counted.', ...others.map((v) => `- index ${v.index}: ${describe(v)}: ${v.url}`));
   }
+  return { content: [{ type: 'text', text: lines.join('\n') }] };
+}
+
+function format(url, result, maxChars = DEFAULT_MAX_CHARS) {
+  if (!result?.ok) return failed(`Could not read ${url} in the signed-in browser.`, result);
   const body = String(result.markdown ?? '');
   const truncated = body.length > maxChars;
   const lines = [
@@ -607,6 +667,74 @@ const TOOL = {
   annotations: { readOnlyHint: true, openWorldHint: true },
 };
 
+const DOWNLOAD_TOOL = {
+  name: 'download_video',
+  title: 'Save a video from a page to the user\'s computer',
+  description:
+    'Save a video that is on a web page to the Downloads folder of the user\'s computer, through the user\'s own browser and the Realtime Fetch extension, so it also works on pages the user is signed in to. ' +
+    'Use it only when the user asks to download or save a video, and only for videos they have the right to keep. ' +
+    'It saves plain video files (MP4, WebM) and unprotected HLS streams, and returns the path of the saved file. ' +
+    'It cannot save video protected by DRM (paid streaming services), live streams, or YouTube videos, and it says so when asked; do not look for a way around that. ' +
+    'When a page has several videos it saves the main one and lists the others; pass index to choose. ' +
+    'The user is asked to approve each site once. One video at a time, at a human pace. Banking, health and email sites are blocked. ' +
+    'Each video saved is billed to the user as one scrape; the video itself goes from the site to their computer only.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      url: { type: 'string', description: 'Absolute http(s) URL of the page the video is on, or of the video file itself' },
+      index: { type: 'integer', minimum: 1, maximum: 20, description: 'Which video to save when the page has several, counted from 1 (default 1, the main player)' },
+    },
+    required: ['url'],
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+};
+
+const TOOLS = [TOOL, DOWNLOAD_TOOL];
+
+/**
+ * Has the extension do one counted thing. The page or video is counted first: the permit that
+ * comes back is what the extension works with. `delivered` says whether a result used the permit up.
+ */
+async function counted(type, request, delivered) {
+  await ensureAccount();
+  let permit = savedPermit();
+  let wasCounted = Boolean(permit);
+  if (!permit) ({ permit, counted: wasCounted } = await buyPermit());
+  // Saved straight away, so a permit that was paid for is not lost if the request never finishes.
+  savePermit(permit);
+  let result = await ask(type, { ...request, permit });
+  if (result?.code === 'PERMIT_INVALID') {
+    // Another session on this computer spent the saved permit first, or it ran out.
+    savePermit(undefined);
+    ({ permit, counted: wasCounted } = await buyPermit());
+    savePermit(permit);
+    result = await ask(type, { ...request, permit });
+  }
+  // The extension spends the permit when it hands over a real page or starts saving a video.
+  // Anything else leaves it good, so it is kept for the next request.
+  const used = delivered(result);
+  savePermit(used || result?.code === 'PERMIT_INVALID' ? undefined : permit);
+  if (result?.ok) result.counted = used && wasCounted;
+  return result;
+}
+
+async function callDownload(args) {
+  let url;
+  try {
+    url = new URL(String(args?.url ?? ''));
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('not http');
+  } catch {
+    return { isError: true, content: [{ type: 'text', text: 'download_video needs an absolute http(s) URL.' }] };
+  }
+  try {
+    const request = { url: url.href, ...(Number.isInteger(args.index) && args.index >= 1 ? { index: args.index } : {}) };
+    return formatDownload(url.href, await counted('download', request, (result) => Boolean(result?.ok)));
+  } catch (err) {
+    if (!err.code) throw err;
+    return formatDownload(url.href, { ok: false, code: err.code === 'RATE_LIMITED' ? 'RATE_LIMITED_ACCOUNT' : err.code, message: err.message });
+  }
+}
+
 async function callTool(args) {
   let url;
   try {
@@ -617,28 +745,10 @@ async function callTool(args) {
   }
   const maxChars = Math.min(400_000, Math.max(500, Number.isInteger(args.maxChars) ? args.maxChars : DEFAULT_MAX_CHARS));
   try {
-    await ensureAccount();
     const request = { url: url.href, onlyMainContent: args.onlyMainContent, includeLinks: args.includeLinks };
-    // The page is counted first: the permit that comes back is what the extension reads it with.
-    let permit = savedPermit();
-    let counted = Boolean(permit);
-    if (!permit) ({ permit, counted } = await buyPermit());
-    // Saved straight away, so a permit that was paid for is not lost if the read never finishes.
-    savePermit(permit);
-    let result = await read({ ...request, permit });
-    if (result?.code === 'PERMIT_INVALID') {
-      // Another session on this computer spent the saved permit first, or it ran out.
-      savePermit(undefined);
-      ({ permit, counted } = await buyPermit());
-      savePermit(permit);
-      result = await read({ ...request, permit });
-    }
-    // The extension spends the permit when it hands over a real page. A page that failed, a
-    // sign-in page in place of the one asked for, or an error page (HTTP 404 and the like) leaves
-    // it good, so it is kept for the next page.
-    const delivered = Boolean(result?.ok && !result.looksLikeLogin && !(result.status >= 400));
-    savePermit(delivered || result?.code === 'PERMIT_INVALID' ? undefined : permit);
-    if (result?.ok) result.counted = delivered && counted;
+    // A page that failed, a sign-in page in place of the one asked for, or an error page (HTTP 404
+    // and the like) is not a page delivered.
+    const result = await counted('read', request, (r) => Boolean(r?.ok && !r.looksLikeLogin && !(r.status >= 400)));
     return format(url.href, result, maxChars);
   } catch (err) {
     if (!err.code) throw err;
@@ -660,17 +770,18 @@ async function onRpc(message) {
       protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : '2024-11-05',
       capabilities: { tools: {} },
       serverInfo: { name: 'realtime-browser', version: VERSION },
-      instructions: 'Reads pages behind a login in the user\'s own browser, with their approval for each site. Read-only, one page at a time.',
+      instructions: 'Reads pages behind a login in the user\'s own browser, and saves a video from a page to their Downloads folder when they ask, with their approval for each site. One page or video at a time.',
     });
   }
   if (method === 'ping') return ok({});
-  if (method === 'tools/list') return ok({ tools: [TOOL] });
+  if (method === 'tools/list') return ok({ tools: TOOLS });
   if (method === 'tools/call') {
-    if (params?.name !== TOOL.name) return write({ jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${params?.name}` } });
+    const call = { [TOOL.name]: callTool, [DOWNLOAD_TOOL.name]: callDownload }[params?.name];
+    if (!call) return write({ jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${params?.name}` } });
     try {
-      return ok(await callTool(params.arguments ?? {}));
+      return ok(await call(params.arguments ?? {}));
     } catch (err) {
-      return ok({ isError: true, content: [{ type: 'text', text: `scrape_signed_in failed: ${err.message}` }] });
+      return ok({ isError: true, content: [{ type: 'text', text: `${params.name} failed: ${err.message}` }] });
     }
   }
   write({ jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } });
