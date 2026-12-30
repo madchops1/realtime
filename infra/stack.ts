@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as cdk from 'aws-cdk-lib';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
+import * as budgets from 'aws-cdk-lib/aws-budgets';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
@@ -17,6 +18,8 @@ import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 import type { Construct } from 'constructs';
@@ -27,6 +30,15 @@ const API_DOMAIN = `api.${DOMAIN}`;
 const SSM_PREFIX = '/realtimefetch';
 /** Hard ceiling on simultaneous scrapes, and so on what a runaway client can cost. */
 const MAX_CONCURRENT_SCRAPES = 100;
+/**
+ * When the AWS account's actual spend in a month passes this many dollars, the API is paused: its
+ * reserved concurrency is set to 0, so it answers nothing and runs up no bills (AWS, or the vendors
+ * it pays per request). The site stays up. It stays paused until someone resumes it by hand; see
+ * infra/README.md. AWS updates billing data a few times a day, so the pause can come hours late.
+ */
+const SPEND_SHUTOFF_USD = 150;
+/** Where the stack sends the notice that the API was paused. */
+const OPS_EMAIL = 'support@realtimefetch.com';
 /**
  * Requests one address may send the API in a minute before CloudFront turns it away. Well above the
  * API's own per-key limit (120 a minute), so that several customers behind one address, such as an AI
@@ -371,9 +383,52 @@ function handler(event) {
       readSecrets,
     });
 
+    // ---------- Spend shutoff ----------
+    const spendShutoff = new sns.Topic(this, 'SpendShutoffTopic', { displayName: 'Realtime Fetch API paused for spend' });
+    spendShutoff.addToResourcePolicy(
+      new iam.PolicyStatement({
+        principals: [new iam.ServicePrincipal('budgets.amazonaws.com')],
+        actions: ['sns:Publish'],
+        resources: [spendShutoff.topicArn],
+        conditions: { StringEquals: { 'aws:SourceAccount': this.account } },
+      }),
+    );
+    spendShutoff.addSubscription(new subscriptions.EmailSubscription(OPS_EMAIL));
+    const pauser = new lambda.Function(this, 'SpendPauser', {
+      runtime: lambda.Runtime.NODEJS_22_X,
+      handler: 'index.handler',
+      description: 'Pauses the Realtime Fetch API (reserved concurrency 0) when the monthly spend shutoff is reached',
+      timeout: cdk.Duration.seconds(30),
+      environment: { API_FUNCTION: api.functionName },
+      logGroup: new logs.LogGroup(this, 'SpendPauserLogs', { retention: logs.RetentionDays.ONE_YEAR }),
+      code: lambda.Code.fromInline(`
+const { LambdaClient, PutFunctionConcurrencyCommand } = require('@aws-sdk/client-lambda');
+exports.handler = async (event) => {
+  await new LambdaClient({}).send(new PutFunctionConcurrencyCommand({ FunctionName: process.env.API_FUNCTION, ReservedConcurrentExecutions: 0 }));
+  console.log('Paused ' + process.env.API_FUNCTION + ' for spend', JSON.stringify(event));
+};`),
+    });
+    pauser.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:PutFunctionConcurrency'], resources: [api.functionArn] }));
+    spendShutoff.addSubscription(new subscriptions.LambdaSubscription(pauser));
+    new budgets.CfnBudget(this, 'SpendShutoffBudget', {
+      budget: {
+        budgetName: 'Realtime Fetch API shutoff',
+        budgetType: 'COST',
+        timeUnit: 'MONTHLY',
+        budgetLimit: { amount: SPEND_SHUTOFF_USD, unit: 'USD' },
+      },
+      notificationsWithSubscribers: [
+        {
+          notification: { notificationType: 'ACTUAL', comparisonOperator: 'GREATER_THAN', threshold: 100, thresholdType: 'PERCENTAGE' },
+          subscribers: [{ subscriptionType: 'SNS', address: spendShutoff.topicArn }],
+        },
+      ],
+    });
+
     new cdk.CfnOutput(this, 'SiteUrl', { value: `https://${DOMAIN}` });
     new cdk.CfnOutput(this, 'ApiUrl', { value: `https://${API_DOMAIN}` });
     new cdk.CfnOutput(this, 'ApiFunctionName', { value: api.functionName });
+    new cdk.CfnOutput(this, 'SpendPauserName', { value: pauser.functionName });
     new cdk.CfnOutput(this, 'TableName', { value: table.tableName });
   }
 }

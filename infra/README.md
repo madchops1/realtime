@@ -91,5 +91,14 @@ put github-client-secret 'YOUR_GITHUB_CLIENT_SECRET'
 - **Limits:** 120 requests per minute and 50,000 scrapes per month per account
   (`RATE_LIMIT_PER_MINUTE`, `MONTHLY_SCRAPE_LIMIT`), and 100 concurrent scrapes overall
   (`MAX_CONCURRENT_SCRAPES` in `stack.ts`).
+- **Spend shutoff:** when the AWS account's actual spend for a month passes $150
+  (`SPEND_SHUTOFF_USD` in `stack.ts`), the `SpendPauser` function sets the API's reserved
+  concurrency to 0. The API then answers nothing, and the vendors it pays per request are not
+  called; the site stays up. A notice goes to the address in `OPS_EMAIL`. AWS updates billing data
+  a few times a day, so the pause can come hours after the line is crossed. The API stays paused,
+  in later months too, until it is resumed by hand:
+  `aws lambda put-function-concurrency --function-name "$(aws cloudformation describe-stacks --stack-name RealtimeFetch --query "Stacks[0].Outputs[?OutputKey=='ApiFunctionName'].OutputValue" --output text)" --reserved-concurrent-executions 100`
+  (100 is `MAX_CONCURRENT_SCRAPES`). Do not deploy while it is paused unless you mean to resume it:
+  a deploy that updates the API can restore its concurrency.
 - **Chromium version:** `playwright-core` and `@sparticuz/chromium` must target the same Chromium
   major version. Upgrade them together.
