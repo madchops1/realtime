@@ -59,6 +59,24 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
 
+  helper-package:
+    name: Helper package (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['18', '22']
+    defaults:
+      run:
+        working-directory: sdks/browser
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      # Packs realtimefetch-browser and runs the helper from the tarball.
+      - run: npm test
+
   python-client:
     name: Python client (Python ${{ matrix.python }})
     runs-on: ubuntu-latest

@@ -15,7 +15,7 @@
   },
   "scripts": {
     "prepack": "node -e \"require('node:fs').copyFileSync('../../apps/plugin/local/server.mjs','server.mjs')\"",
-    "test": "npm run prepack && node --check server.mjs"
+    "test": "node --test"
   },
   "keywords": [
     "mcp",
