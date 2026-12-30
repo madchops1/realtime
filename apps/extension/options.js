@@ -76,10 +76,10 @@ async function showRecent() {
   const { recent = [] } = await chrome.storage.local.get('recent');
   fill(
     $('recent'),
-    recent.map(({ at, url }) => {
+    recent.map(({ at, url, saved }) => {
       const time = document.createElement('time');
       time.textContent = new Date(at).toLocaleString();
-      return row(url, undefined, undefined, time);
+      return row(saved ? `${url} (video saved as ${saved})` : url, undefined, undefined, time);
     }),
     'Nothing read yet.',
   );

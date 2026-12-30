@@ -97,26 +97,27 @@ function startHelper(env) {
   return {
     rpc,
     call: async (args) => (await rpc('tools/call', { name: 'scrape_signed_in', arguments: args })).result,
+    download: async (args) => (await rpc('tools/call', { name: 'download_video', arguments: args })).result,
     stop: () => child.kill(),
     stderr: () => stderr,
   };
 }
 
-/** A stand-in extension: connects like the real one and answers reads with `answer(request)`. */
-function fakeExtension(port, answer, origin = EXTENSION) {
+/** A stand-in extension: connects like the real one and answers reads and downloads with `answer(request)`. */
+function fakeExtension(port, answer, origin = EXTENSION, version = '0.4.0') {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}`, { headers: { Origin: origin } });
-    const seen = { reads: [], token: undefined, close: () => ws.close() };
+    const seen = { reads: [], downloads: [], token: undefined, close: () => ws.close() };
     ws.onerror = () => reject(new Error('refused'));
     ws.onmessage = ({ data }) => {
       const message = JSON.parse(data);
       if (message.type === 'hello') {
         seen.token = message.token;
-        ws.send(JSON.stringify({ type: 'hello', version: 'test' }));
+        ws.send(JSON.stringify({ type: 'hello', version }));
         resolve(seen);
       }
-      if (message.type === 'read') {
-        seen.reads.push(message);
+      if (message.type === 'read' || message.type === 'download') {
+        (message.type === 'read' ? seen.reads : seen.downloads).push(message);
         ws.send(JSON.stringify({ type: 'result', id: message.id, ...answer(message) }));
       }
     };
@@ -132,11 +133,24 @@ const page = (request) => ({
   looksLikeLogin: false,
 });
 
+/** What the extension answers once a video is saved. */
+const savedVideo = (request) => ({
+  ok: true,
+  url: request.url,
+  title: 'Launch day',
+  readAt: '2026-12-30T12:00:00.000Z',
+  video: { url: 'https://cdn.example.com/launch.mp4', kind: 'file', format: 'mp4', path: '/Users/me/Downloads/Launch day.mp4', complete: true, bytes: 5 * 1024 ** 2, seconds: 61, width: 1280, height: 720 },
+  videos: [
+    { index: 1, url: 'https://cdn.example.com/launch.mp4', kind: 'file', seconds: 61, width: 1280, height: 720 },
+    { index: 2, url: 'https://cdn.example.com/teaser/master.m3u8', kind: 'hls' },
+  ],
+});
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-async function connectWhenUp(port, answer, origin) {
+async function connectWhenUp(port, answer, origin, version) {
   for (let i = 0; i < 50; i++) {
     try {
-      return await fakeExtension(port, answer, origin);
+      return await fakeExtension(port, answer, origin, version);
     } catch {
       await sleep(100);
     }
@@ -173,13 +187,14 @@ after(() => {
   api?.close();
 });
 
-test('speaks MCP and lists one read-only tool', async () => {
+test('speaks MCP and lists its two tools: one that reads, one that saves a video', async () => {
   const init = await helper.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '0' } });
   assert.equal(init.result.protocolVersion, '2025-06-18');
   assert.equal(init.result.serverInfo.name, 'realtime-browser');
   const { tools } = (await helper.rpc('tools/list')).result;
-  assert.deepEqual(tools.map((t) => t.name), ['scrape_signed_in']);
+  assert.deepEqual(tools.map((t) => t.name), ['scrape_signed_in', 'download_video']);
   assert.equal(tools[0].annotations.readOnlyHint, true);
+  assert.equal(tools[1].annotations.readOnlyHint, false);
 });
 
 test('reads a page through the extension and formats it', async () => {
@@ -377,6 +392,76 @@ test('signs in through the browser when there is no API key, and keeps the sign-
     signedOut.stop();
     api.accounts = false;
   }
+});
+
+test('saves a video through the extension, counts it once and says where the file is', async () => {
+  api.accounts = true;
+  const keyed = startHelper({ ...env, REALTIME_API_KEY: 'rt_live_key' });
+  extension.close();
+  await sleep(100);
+  extension = await connectWhenUp(port, (request) => (request.type === 'download' ? savedVideo(request) : page(request)));
+  try {
+    const before = api.counts.length;
+    const result = await keyed.download({ url: 'https://example.com/launch', index: 1 });
+    assert.equal(result.isError, undefined);
+    const text = result.content[0].text;
+    assert.match(text, /^# Saved a video from Launch day\nFile: \/Users\/me\/Downloads\/Launch day\.mp4\nSize: 5\.0 MB \(mp4, file, 1280x720, 61 s\)/);
+    assert.match(text, /Counted as one scrape; the video and its address were not sent to Realtime Fetch/);
+    assert.match(text, /## Other videos on this page[\s\S]*index 2: stream: https:\/\/cdn\.example\.com\/teaser\/master\.m3u8/);
+    assert.equal(api.counts.length, before + 1);
+    // The count says nothing about the page or the video.
+    assert.equal(api.bodies.at(-1), '{}');
+    const sent = extension.downloads.at(-1);
+    assert.deepEqual({ url: sent.url, index: sent.index, permit: typeof sent.permit }, { url: 'https://example.com/launch', index: 1, permit: 'string' });
+    // A download that is still running is reported as such.
+    extension.close();
+    await sleep(100);
+    extension = await connectWhenUp(port, (request) => ({ ...savedVideo(request), video: { ...savedVideo(request).video, complete: false, bytes: 1024 ** 2, totalBytes: 5 * 1024 ** 2 } }));
+    const running = (await keyed.download({ url: 'https://example.com/launch' })).content[0].text;
+    assert.match(running, /Size: 1\.0 MB of 5\.0 MB so far/);
+    assert.match(running, /still running in the user's browser/);
+  } finally {
+    keyed.stop();
+    api.accounts = false;
+  }
+});
+
+test('a video that could not be saved is not counted, and the answer says what to do', async () => {
+  api.accounts = true;
+  const keyed = startHelper({ ...env, REALTIME_API_KEY: 'rt_live_key' });
+  extension.close();
+  await sleep(100);
+  let answers = [{ ok: false, code: 'DRM_PROTECTED', message: 'The video on this page is protected by DRM, so it cannot be saved' }];
+  extension = await connectWhenUp(port, (request) => answers.shift() ?? savedVideo(request));
+  try {
+    const before = api.counts.length;
+    const refused = await keyed.download({ url: 'https://example.com/film' });
+    assert.equal(refused.isError, true);
+    assert.match(refused.content[0].text, /Could not save a video from https:\/\/example\.com\/film\. DRM_PROTECTED/);
+    assert.match(refused.content[0].text, /Do not look for another way/);
+    // The permit bought for it pays for the next video.
+    const next = await keyed.download({ url: 'https://example.com/launch' });
+    assert.match(next.content[0].text, /Counted as one scrape/);
+    assert.equal(api.counts.length, before + 1);
+    assert.equal(extension.downloads[0].permit, extension.downloads[1].permit);
+    assert.equal((await keyed.download({ url: 'ftp://example.com/a.mp4' })).isError, true);
+    assert.equal(extension.downloads.length, 2);
+  } finally {
+    keyed.stop();
+    api.accounts = false;
+  }
+});
+
+test('an extension too old to save videos is not asked to', async () => {
+  extension.close();
+  await sleep(100);
+  extension = await connectWhenUp(port, savedVideo, undefined, '0.3.0');
+  const result = await helper.download({ url: 'https://example.com/launch' });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /EXTENSION_OUTDATED: Saving videos needs version 0\.4\.0 or newer/);
+  assert.equal(extension.downloads.length, 0);
+  // It still reads pages.
+  assert.equal((await helper.call({ url: 'https://example.com/' })).isError, undefined);
 });
 
 test('passes on the extension\'s refusal with what to do next', async () => {

@@ -9,14 +9,20 @@
 <main class="narrow">
   <header>
     <img src="icons/48.png" alt="">
-    <h1>Allow reading <span class="host" id="host"></span>?</h1>
+    <h1>Allow <span id="verb">reading</span> <span class="host" id="host"></span>?</h1>
   </header>
-  <p>Your AI tool asked to read this page as you, using the sign-in already in this browser:</p>
+  <p id="asked">Your AI tool asked to read this page as you, using the sign-in already in this browser:</p>
   <code class="page" id="url"></code>
-  <p>
+  <p id="read-terms">
     If you allow it, your AI tool can read pages on <span class="host" id="host2"></span> when it
-    asks. It can only read: it cannot click, type or send anything. Pages are read on this computer
-    and are not sent to Realtime Fetch. Each page read counts as one scrape on your account.
+    asks. It cannot click, type or send anything. Pages are read on this computer and are not sent
+    to Realtime Fetch. Each page read counts as one scrape on your account.
+  </p>
+  <p id="video-terms" hidden>
+    If you allow it, your AI tool can read pages on <span class="host" id="host3"></span> and save
+    videos from them to your Downloads folder when it asks. Videos go from the site to this
+    computer and are not sent to Realtime Fetch. Each video saved counts as one scrape on your
+    account. Save only videos you have the right to keep.
   </p>
   <p class="muted">Your browser will ask you to confirm. You can remove the site at any time in the extension's settings.</p>
   <p class="error" id="error" role="alert"></p>

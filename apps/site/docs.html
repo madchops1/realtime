@@ -230,7 +230,8 @@ export REALTIME_HOOK_MAX_CHARS=20000  # characters of each page added to context
     <ul>
       <li><strong>The page stays on your computer.</strong> It is opened in the session you already have, turned into markdown on your computer and handed to your AI tool. No password, cookie, page or page address is sent to Realtime Fetch.</li>
       <li><strong>You approve each site.</strong> The first time a site is asked for, a window asks you to allow it and your browser confirms. Remove a site at any time in the extension's settings.</li>
-      <li><strong>Read-only.</strong> It opens a page and reads it. It cannot click, type or submit anything.</li>
+      <li><strong>It does not act for you.</strong> It opens a page and reads it. It cannot click, type or submit anything.</li>
+      <li><strong>Saves a video when you ask.</strong> See <a href="#signed-in-video">Save a video</a>. Needs version 0.4.0 of the extension.</li>
       <li><strong>Scrolls for more.</strong> A page that loads more as you scroll (a feed, a photo grid) is scrolled to its end up to 20 times, and what it loads is read too. While it scrolls, the page sits in a small window of its own behind the one you are using, which closes when the page has been read. Needs version 0.3.0 of the extension.</li>
       <li><strong>Human-paced.</strong> One page at a time, at least 3 seconds apart on the same site, at most 60 pages an hour per site.</li>
       <li><strong>Sensitive sites are blocked.</strong> Email, banking and money, health and account-security sites are refused unless you unblock one yourself in the settings.</li>
@@ -275,6 +276,23 @@ export REALTIME_HOOK_MAX_CHARS=20000  # characters of each page added to context
         <tr><th scope="row"><code>METER_UNREACHABLE</code></th><td>Realtime Fetch could not be reached to count the page, so it was not delivered. Try again shortly.</td></tr>
       </tbody>
     </table></div>
+    <h3 id="signed-in-video">Save a video</h3>
+    <p>Ask for it, for example "download the video on https://example.com/lesson-4". The <code>download_video</code> tool opens the page in your browser, finds the videos on it and saves the main one to your Downloads folder under the page's title. It works on pages you are signed in to, such as a course you bought or a recording in your team's workspace. The answer gives the path of the file and lists any other videos on the page, which you can ask for by number. The first time, your browser asks you to let the extension manage downloads. It needs version 0.4.0 of the extension and a plugin or helper that lists the <code>download_video</code> tool.</p>
+    <p>It saves plain video files (MP4, WebM) and unprotected HLS streams. A stream is fetched piece by piece and joined into one file of up to 2 GB: an MP4 where the stream allows it, otherwise an MPEG-TS file (<code>.ts</code>), which VLC and most editors play. A large file may still be downloading when the answer comes back; your browser's downloads list shows its progress.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Result</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>NO_VIDEO</code></th><td>No video was found on the page. If you must be signed in to see it, sign in to the site and ask again. A player embedded from another site is named in the answer; ask for that address.</td></tr>
+        <tr><th scope="row"><code>DRM_PROTECTED</code></th><td>The video is encrypted with DRM, as on paid streaming services. It is not saved.</td></tr>
+        <tr><th scope="row"><code>STREAM_NOT_SUPPORTED</code></th><td>The stream cannot be joined in the browser: MPEG-DASH, or sound and picture sent separately.</td></tr>
+        <tr><th scope="row"><code>LIVE_STREAM</code></th><td>A live stream has no end to save.</td></tr>
+        <tr><th scope="row"><code>SITE_NOT_SUPPORTED</code></th><td>Videos on that site are not saved. This applies to YouTube, under its terms and the Chrome Web Store's.</td></tr>
+        <tr><th scope="row"><code>TOO_LARGE</code></th><td>A stream over 2 GB, or one that took more than 8 minutes to fetch.</td></tr>
+        <tr><th scope="row"><code>DOWNLOAD_FAILED</code>, <code>NOT_A_VIDEO</code></th><td>The site refused the download or answered with a web page. Sign in to the site and ask again.</td></tr>
+        <tr><th scope="row"><code>EXTENSION_OUTDATED</code></th><td>The extension is older than 0.4.0. Update it at <code>chrome://extensions</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Each video saved counts as one scrape; a video that was not saved is not counted. The video goes from the site to your computer and is never sent to Realtime Fetch. Save only videos you have the right to keep: the site's terms and copyright still apply to you.</p>
     <h3 id="signed-in-billing">How it is counted</h3>
     <p>Each page delivered counts as one scrape on your account: out of your free scrapes first, then at the usual price. The same <a href="#errors">account errors</a> apply, such as <code>TRIAL_ENDED</code>. To count a page, the helper sends Realtime Fetch an empty request before the page is opened. It does not say which page, and the page itself is never sent. Realtime Fetch answers with a signed permit for one page, and the extension reads nothing without one. A page that fails to load, is refused, or turns out to be a sign-in page or the site's error page (such as "not found") does not use up its permit: the count is kept for up to a week and pays for the next page you read.</p>
     <p>The site's own terms still apply to you: some sites do not allow automated reading even of your own account, so use it for the occasional page you would otherwise copy and paste. Use it only with your own accounts; see the <a href="/acceptable-use">acceptable use policy</a>.</p>

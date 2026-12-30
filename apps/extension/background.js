@@ -6,6 +6,10 @@
 // A page that loads more as it is scrolled (a feed, a photo grid) is scrolled down, the way a
 // person would, so that what it loads is read too.
 //
+// When the helper asks for a video, the page is loaded the same way, the videos it offers are
+// found, and one is saved to the user's Downloads folder (see videos.js). That needs the browser's
+// downloads permission, which the user is asked for the first time.
+//
 // What it will not do: read a site the user has not approved, read a site on the blocked list,
 // click, type or submit anything, read faster than a person would, or read a page that has not
 // been counted on the user's Realtime Fetch account (see permit-key.js).
@@ -34,6 +38,15 @@ const SCROLL_BUDGET_MS = 90_000;
 /** The window a page is scrolled in: wide enough that a site shows its desktop layout. */
 const SCROLL_WINDOW = { width: 1100, height: 900 };
 const MAX_LINKS = 500;
+/** Videos: how long a page is given to set up its player when no video is found straight away. */
+const PLAYER_WAIT_MS = 6_000;
+/** How long the answer waits for a file to finish. A longer download carries on in the browser. */
+const SAVE_WAIT_MS = 240_000;
+/** A video fetched inside the page (a stream that is joined, or a file the browser could not get directly). */
+const GRAB_MAX_BYTES = 2 * 1024 ** 3;
+const GRAB_TIMEOUT_MS = 480_000;
+/** Sites whose terms, and the Chrome Web Store's, do not allow saving their videos. */
+const NO_VIDEO_SAVING = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com)$/i;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const fail = (code, message) => Object.assign(new Error(message), { code });
@@ -92,11 +105,11 @@ async function onMessage(ws, data) {
     ws.send(JSON.stringify({ type: 'hello', version: chrome.runtime.getManifest().version }));
     return;
   }
-  if (message.type === 'read') {
+  if (message.type === 'read' || message.type === 'download') {
     let result;
     try {
       if (!ws.trusted) throw fail('UNKNOWN_HELPER', 'This extension is paired with a different helper');
-      result = { ok: true, ...(await read(message)) };
+      result = { ok: true, ...(await read(message, message.type === 'download' ? downloadNow : readNow)) };
     } catch (err) {
       result = { ok: false, code: err.code ?? 'LOAD_FAILED', message: err.message };
     }
@@ -115,14 +128,19 @@ connect();
 
 let queue = Promise.resolve();
 
-function read(request) {
+function read(request, how) {
   // One page at a time, in the order asked.
-  const run = queue.then(() => readNow(request));
+  const run = queue.then(() => how(request));
   queue = run.catch(() => {});
   return run;
 }
 
-async function readNow({ url, onlyMainContent, includeLinks, scroll, permit: presented }) {
+/**
+ * Checks that a page may be opened at all: an http(s) address, not on the blocked list, and on a
+ * site the user has allowed (they are asked when it is new). With `video`, the user must also have
+ * allowed saving files.
+ */
+async function admit(url, video = false) {
   let target;
   try {
     target = new URL(url);
@@ -132,6 +150,7 @@ async function readNow({ url, onlyMainContent, includeLinks, scroll, permit: pre
   if (target.protocol !== 'http:' && target.protocol !== 'https:') throw fail('LOAD_FAILED', 'Only http and https pages can be read');
   if (target.username || target.password) throw fail('LOAD_FAILED', 'URLs that carry a user name or password are not read');
   const host = target.hostname;
+  if (video && NO_VIDEO_SAVING.test(host)) throw fail('SITE_NOT_SUPPORTED', `Videos on ${host} are not saved`);
 
   const category = blockedCategory(host);
   if (category) {
@@ -139,11 +158,17 @@ async function readNow({ url, onlyMainContent, includeLinks, scroll, permit: pre
     if (!unblocked.includes(host)) throw fail('BLOCKED_SITE', `${host} is ${category} site, which is blocked by default`);
   }
 
-  const origins = [originPattern(host)];
-  if (!(await chrome.permissions.contains({ origins }))) {
-    if (!(await askApproval(host, target.href))) throw fail('NOT_APPROVED', `Reading ${host} was not allowed`);
-    if (!(await chrome.permissions.contains({ origins }))) throw fail('NOT_APPROVED', `Reading ${host} was not allowed`);
+  const wanted = { origins: [originPattern(host)], ...(video ? { permissions: ['downloads'] } : {}) };
+  if (!(await chrome.permissions.contains(wanted))) {
+    const refused = fail('NOT_APPROVED', video ? `Saving videos from ${host} was not allowed` : `Reading ${host} was not allowed`);
+    if (!(await askApproval(host, target.href, video))) throw refused;
+    if (!(await chrome.permissions.contains(wanted))) throw refused;
   }
+  return { target, host };
+}
+
+async function readNow({ url, onlyMainContent, includeLinks, scroll, permit: presented }) {
+  const { target, host } = await admit(url);
 
   const permit = await checkPermit(presented);
   await pace(host);
@@ -245,6 +270,153 @@ async function scrollForMore(tabId, first, extract, scrolls) {
   return { ...first, markdown: blocks.join('\n\n'), links: first.links && [...links].slice(0, MAX_LINKS), scrolls: loads };
 }
 
+// ---- Saving a video ----
+
+/** A file name made from the page's title: no path, nothing a file system refuses. */
+function fileName(title, extension) {
+  const name = String(title ?? '')
+    .replace(/[\\/:*?"<>|~\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[. ]+|[. ]+$/g, '')
+    .slice(0, 80)
+    .trim();
+  return `${name || 'video'}.${extension}`;
+}
+
+const extensionOf = (url, type = '') =>
+  /\.(mp4|m4v|webm|mov|ogv)(?:$|[?#])/i.exec(new URL(url).pathname)?.[1].toLowerCase() ?? (type.includes('webm') ? 'webm' : type.includes('quicktime') ? 'mov' : 'mp4');
+
+/**
+ * Starts a download and follows it. Resolves with the browser's record of it once it is complete,
+ * or still under way with data arriving after `waitMs`. Throws when it fails, or when what arrives
+ * is a web page and not a video (a sign-in page, an error page).
+ */
+async function save(url, filename, waitMs) {
+  let id;
+  try {
+    id = await chrome.downloads.download({ url, filename, conflictAction: 'uniquify', saveAs: false });
+  } catch (err) {
+    throw fail('DOWNLOAD_FAILED', `The browser refused to download it (${err.message})`);
+  }
+  const drop = async () => {
+    await chrome.downloads.cancel(id).catch(() => {});
+    await chrome.downloads.erase({ id }).catch(() => {});
+  };
+  for (const until = Date.now() + waitMs; ; ) {
+    const [item] = await chrome.downloads.search({ id });
+    if (!item) throw fail('DOWNLOAD_FAILED', 'The download was removed before it finished');
+    const mime = (item.mime ?? '').toLowerCase();
+    if (mime.startsWith('text/') || mime.includes('json') || mime.includes('xml')) {
+      await drop();
+      throw fail('NOT_A_VIDEO', 'The address answered with a web page, not a video');
+    }
+    if (item.state === 'interrupted') {
+      await chrome.downloads.erase({ id }).catch(() => {});
+      throw fail('DOWNLOAD_FAILED', `The download stopped (${String(item.error ?? 'unknown reason').toLowerCase().replace(/_/g, ' ')})`);
+    }
+    if (item.state === 'complete') return item;
+    if (Date.now() >= until) {
+      if (item.bytesReceived > 0) return item;
+      await drop();
+      throw fail('DOWNLOAD_FAILED', 'The download did not start in time. The browser may be set to ask where to save each file');
+    }
+    await sleep(400);
+  }
+}
+
+async function downloadNow({ url, index, permit: presented }) {
+  const { target, host } = await admit(url, true);
+  const permit = await checkPermit(presented);
+  await pace(host);
+
+  const tab = await chrome.tabs.create({ url: target.href, active: false });
+  try {
+    await loaded(tab.id);
+    await sleep(SETTLE_MS);
+    const inPage = async (func, args = []) => {
+      const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func, args });
+      return result;
+    };
+    let page;
+    try {
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['videos.js'] });
+      page = await inPage(() => globalThis.__realtimeFetchVideos());
+      // A player that sets itself up after the page has loaded gets a little longer.
+      for (const until = Date.now() + PLAYER_WAIT_MS; page && !page.videos.length && Date.now() < until; ) {
+        await sleep(1_000);
+        page = await inPage(() => globalThis.__realtimeFetchVideos());
+      }
+    } catch {
+      throw fail('NOT_READABLE', `The page could not be read. It may have moved to a site other than ${host}, which is not approved`);
+    }
+    if (!page) throw fail('NOT_READABLE', 'The page returned nothing');
+
+    const usable = page.videos.filter((v) => v.kind !== 'dash' && !NO_VIDEO_SAVING.test(new URL(v.url).hostname));
+    if (!usable.length) {
+      if (page.protected) throw fail('DRM_PROTECTED', 'The video on this page is protected by DRM, so it cannot be saved');
+      if (page.videos.length || page.streamed) throw fail('STREAM_NOT_SUPPORTED', 'The video on this page is streamed in a way that cannot be saved (only plain video files and HLS streams can)');
+      const embedded = page.embeds.length ? ` It embeds a player from another site: ${page.embeds.join(', ')}` : '';
+      throw fail('NO_VIDEO', `No video was found on the page.${embedded}`);
+    }
+    const chosen = usable[Number.isInteger(index) ? index - 1 : 0];
+    if (!chosen) throw fail('NO_VIDEO', `The page has ${usable.length} video${usable.length === 1 ? '' : 's'}, so there is no number ${index}`);
+
+    /** Fetches the video inside the page, as the page's player would, and saves what comes back. */
+    const throughPage = async () => {
+      const got = await inPage((options) => globalThis.__realtimeFetchGrab(options), [{ kind: chosen.kind, url: chosen.url, maxBytes: GRAB_MAX_BYTES, timeoutMs: GRAB_TIMEOUT_MS }]);
+      if (!got || got.error) throw fail(got?.error.code ?? 'DOWNLOAD_FAILED', got?.error.message ?? 'The video could not be fetched');
+      const extension = got.extension ?? extensionOf(chosen.url, got.type);
+      // The file is whole in the page by now, so this is a copy to disk; the page stays open for it.
+      return { item: await save(got.blobUrl, fileName(page.title, extension), GRAB_TIMEOUT_MS), extension };
+    };
+
+    let saved;
+    if (chosen.kind === 'hls') {
+      saved = await throughPage();
+    } else {
+      try {
+        const extension = extensionOf(chosen.url);
+        saved = { item: await save(chosen.url, fileName(page.title, extension), SAVE_WAIT_MS), extension };
+      } catch (err) {
+        // Some sites serve a video only to their own page. Then it is fetched from inside the page.
+        if (err.code !== 'DOWNLOAD_FAILED' && err.code !== 'NOT_A_VIDEO') throw err;
+        try {
+          saved = await throughPage();
+        } catch (second) {
+          throw second.code === 'TOO_LARGE' ? second : err;
+        }
+      }
+    }
+
+    // The permit is spent once a video is on its way to the disk.
+    if (permit) await spendPermit(permit);
+    const { item, extension } = saved;
+    const complete = item.state === 'complete';
+    const readAt = new Date().toISOString();
+    remember({ at: readAt, url: page.url, saved: item.filename.split(/[\\/]/).pop() });
+    return {
+      url: page.url,
+      title: page.title,
+      readAt,
+      video: {
+        url: chosen.url,
+        kind: chosen.kind,
+        format: extension,
+        path: item.filename,
+        complete,
+        bytes: complete ? item.fileSize : item.bytesReceived,
+        ...(item.totalBytes > 0 ? { totalBytes: item.totalBytes } : {}),
+        ...(chosen.seconds ? { seconds: chosen.seconds } : {}),
+        ...(chosen.width ? { width: chosen.width, height: chosen.height } : {}),
+      },
+      // The others the page offers, numbered as `index` counts them.
+      videos: usable.map(({ url: address, kind, seconds, width, height }, i) => ({ index: i + 1, url: address, kind, seconds, width, height })),
+    };
+  } finally {
+    await chrome.tabs.remove(tab.id).catch(() => {});
+  }
+}
+
 /** Resolves when the tab has loaded, or after LOAD_WAIT_MS so a page that never settles is still read. */
 function loaded(tabId) {
   return new Promise((resolve, reject) => {
@@ -320,8 +492,11 @@ async function spendPermit({ id, exp }) {
 /** host -> { promise, resolve } for approvals that are on screen */
 const approvals = new Map();
 
-function askApproval(host, url) {
-  const open = approvals.get(host);
+const approvalKey = (host, video) => (video ? `${host} video` : host);
+
+function askApproval(host, url, video = false) {
+  const key = approvalKey(host, video);
+  const open = approvals.get(key);
   if (open) return open.promise;
   const entry = {};
   entry.promise = new Promise((resolve) => {
@@ -329,7 +504,7 @@ function askApproval(host, url) {
     const finish = (granted) => {
       clearTimeout(timer);
       chrome.windows.onRemoved.removeListener(onRemoved);
-      approvals.delete(host);
+      approvals.delete(key);
       if (windowId !== undefined) chrome.windows.remove(windowId).catch(() => {});
       resolve(granted);
     };
@@ -339,22 +514,22 @@ function askApproval(host, url) {
     chrome.windows.onRemoved.addListener(onRemoved);
     chrome.windows
       .create({
-        url: `approve.html?host=${encodeURIComponent(host)}&url=${encodeURIComponent(url)}`,
+        url: `approve.html?host=${encodeURIComponent(host)}&url=${encodeURIComponent(url)}${video ? '&video=1' : ''}`,
         type: 'popup',
         width: 460,
-        height: 420,
+        height: video ? 460 : 420,
         focused: true,
       })
       .then((win) => (windowId = win.id), () => finish(false));
   });
-  approvals.set(host, entry);
+  approvals.set(key, entry);
   return entry.promise;
 }
 
 chrome.runtime.onMessage.addListener((message, sender) => {
   // Only this extension's own pages are listened to.
   if (sender.id !== chrome.runtime.id || sender.tab?.url?.startsWith('http')) return;
-  if (message?.type === 'approval') approvals.get(message.host)?.resolve(message.granted === true);
+  if (message?.type === 'approval') approvals.get(approvalKey(message.host, message.video === true))?.resolve(message.granted === true);
   if (message?.type === 'connect') connect();
   if (message?.type === 'forget-helper') {
     chrome.storage.local.remove('helper').then(() => {
