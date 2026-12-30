@@ -39,6 +39,9 @@ It needs Node 18 or later and has no dependencies.
   Realtime Fetch, and the helper never sees a password or cookie.
 - **You approve each site.** The first time a site is asked for, a window asks you to allow it.
 - **Read-only.** It opens a page and reads it. It cannot click, type or submit anything.
+- **Scrolls for more.** A page that loads more as you scroll (a feed, a photo grid) is scrolled to
+  its end up to 20 times, and what it loads is read too. While it scrolls, the page sits in a small
+  window of its own behind the one you are using, which closes when the page has been read.
 - **Local only.** The helper listens on `127.0.0.1` and talks only to the extension.
 
 Each page delivered counts as one scrape on your Realtime Fetch account, at the same price as any

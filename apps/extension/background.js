@@ -3,6 +3,9 @@
 // asks for a page, loads it in a background tab in the user's own session, turns it into markdown
 // inside the tab, closes the tab and hands the markdown back.
 //
+// A page that loads more as it is scrolled (a feed, a photo grid) is scrolled down, the way a
+// person would, so that what it loads is read too.
+//
 // What it will not do: read a site the user has not approved, read a site on the blocked list,
 // click, type or submit anything, read faster than a person would, or read a page that has not
 // been counted on the user's Realtime Fetch account (see permit-key.js).
@@ -18,6 +21,19 @@ const SETTLE_MS = 1_500;
 const MIN_GAP_MS = 3_000;
 const MAX_PER_HOUR = 60;
 const RECENT_KEPT = 50;
+/** Scrolling for more: how many times a page is scrolled to its end unless the request says otherwise, and the most a request may ask for. */
+const SCROLLS = 20;
+const MAX_SCROLLS = 100;
+/** How long a scrolled page is given to load more before it is taken to have ended. */
+const SCROLL_WAIT_MS = 2_500;
+const SCROLL_POLL_MS = 300;
+/** Time for what a scroll loaded to be drawn before it is read. */
+const SCROLL_SETTLE_MS = 500;
+/** All the scrolling of one page ends after this long, well inside the helper's wait for an answer. */
+const SCROLL_BUDGET_MS = 90_000;
+/** The window a page is scrolled in: wide enough that a site shows its desktop layout. */
+const SCROLL_WINDOW = { width: 1100, height: 900 };
+const MAX_LINKS = 500;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const fail = (code, message) => Object.assign(new Error(message), { code });
@@ -106,7 +122,7 @@ function read(request) {
   return run;
 }
 
-async function readNow({ url, onlyMainContent, includeLinks, permit: presented }) {
+async function readNow({ url, onlyMainContent, includeLinks, scroll, permit: presented }) {
   let target;
   try {
     target = new URL(url);
@@ -136,22 +152,28 @@ async function readNow({ url, onlyMainContent, includeLinks, permit: presented }
   try {
     await loaded(tab.id);
     await sleep(SETTLE_MS);
+    const options = { onlyMainContent: onlyMainContent !== false, includeLinks: includeLinks === true, requested: target.href };
+    const extract = async () => {
+      const [{ result }] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: (o) => globalThis.__realtimeFetchExtract(o),
+        args: [options],
+      });
+      return result;
+    };
     let page;
     try {
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         files: ['vendor/Readability.js', 'vendor/turndown.js', 'vendor/turndown-plugin-gfm.js', 'extract.js'],
       });
-      const [{ result }] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        func: (options) => globalThis.__realtimeFetchExtract(options),
-        args: [{ onlyMainContent: onlyMainContent !== false, includeLinks: includeLinks === true, requested: target.href }],
-      });
-      page = result;
+      page = await extract();
     } catch {
       throw fail('NOT_READABLE', `The page could not be read. It may have moved to a site other than ${host}, which is not approved`);
     }
     if (!page) throw fail('NOT_READABLE', 'The page returned nothing');
+    const scrolls = scroll === false ? 0 : Number.isInteger(scroll) ? Math.min(Math.max(scroll, 0), MAX_SCROLLS) : SCROLLS;
+    if (scrolls > 0 && !page.looksLikeLogin && !(page.status >= 400)) page = await scrollForMore(tab.id, page, extract, scrolls);
     // The permit is spent once a real page is handed over. A page that failed, a sign-in page
     // shown in place of the one asked for, or an error page (HTTP 404 and the like) leaves it good
     // for the next read.
@@ -163,6 +185,64 @@ async function readNow({ url, onlyMainContent, includeLinks, permit: presented }
     // Closed before the answer goes back, so no tab is left behind.
     await chrome.tabs.remove(tab.id).catch(() => {});
   }
+}
+
+/**
+ * Scrolls the page to its end, up to `scrolls` times, for as long as each scroll makes the page
+ * load more, and returns the first reading with what the later ones added. A long list often keeps
+ * only the rows near the screen in the page, so the page is read after every scroll, not once at
+ * the end. A page with nothing to scroll comes back as it was, and no window is opened for it.
+ */
+async function scrollForMore(tabId, first, extract, scrolls) {
+  const look = async (scrollToEnd) => {
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: (move) => globalThis.__realtimeFetchScroll(move), args: [scrollToEnd] });
+    return result;
+  };
+  const toEnd = () => look(true);
+  const blocks = first.markdown.split(/\n{2,}/);
+  const seen = new Set(blocks);
+  const links = new Set(first.links ?? []);
+  const deadline = Date.now() + SCROLL_BUDGET_MS;
+  let loads = 0;
+  let unfinished = false;
+  try {
+    if (!(await look(false))) return { ...first, scrolls: 0 };
+    // A page in a background tab is not drawn, and a page that is not drawn does not load more when
+    // it is scrolled. So the tab is moved to a window of its own, opened behind the one in use, for
+    // as long as the scrolling takes. Closing the tab afterwards closes that window.
+    await chrome.windows.create({ tabId, focused: false, type: 'popup', width: SCROLL_WINDOW.width, height: SCROLL_WINDOW.height });
+    await sleep(SCROLL_POLL_MS);
+    let at = await toEnd();
+    while (at) {
+      // Each look scrolls to the end again, so a page that grew is followed down.
+      let grew = false;
+      for (const until = Date.now() + SCROLL_WAIT_MS; !grew && Date.now() < until; ) {
+        await sleep(SCROLL_POLL_MS);
+        const now = await toEnd();
+        if (!now) break;
+        grew = now.height > at.height;
+        at = now;
+      }
+      if (grew) await sleep(SCROLL_SETTLE_MS);
+      const page = await extract();
+      for (const block of page?.markdown.split(/\n{2,}/) ?? []) {
+        if (seen.has(block)) continue;
+        seen.add(block);
+        blocks.push(block);
+      }
+      for (const link of page?.links ?? []) links.add(link);
+      if (!grew) break;
+      loads += 1;
+      if (loads >= scrolls || Date.now() >= deadline) {
+        unfinished = true;
+        break;
+      }
+    }
+  } catch {
+    // The page went somewhere else or closed part way: what was read so far is still the page.
+  }
+  if (unfinished) blocks.push(`[The page was still loading more when reading stopped, after ${loads} scrolls. What is above is not all of it.]`);
+  return { ...first, markdown: blocks.join('\n\n'), links: first.links && [...links].slice(0, MAX_LINKS), scrolls: loads };
 }
 
 /** Resolves when the tab has loaded, or after LOAD_WAIT_MS so a page that never settles is still read. */

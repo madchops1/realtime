@@ -20,7 +20,7 @@ Lets your AI tool read pages you are signed in to, in your own browser. You appr
 
 Realtime Fetch lets AI tools such as Claude Code read a web page at the moment you ask. This extension adds the pages you have to be signed in to.
 
-When your AI tool asks for a page behind a login, the page is opened in a background tab in your own browser, in the session you already have. It is turned into clean text on your computer and handed to your AI tool. The tab is then closed.
+When your AI tool asks for a page behind a login, the page is opened in a background tab in your own browser, in the session you already have. It is turned into clean text on your computer and handed to your AI tool. The tab is then closed. A page that loads more as you scroll, such as a feed or a photo grid, is scrolled down so that what it loads is read too; while it scrolls it sits in a small window of its own, which closes when the page has been read.
 
 What it does
 • Reads one page at a time, when your AI tool asks for it.
@@ -29,7 +29,7 @@ What it does
 
 What it does not do
 • It does not send the page, its address, your passwords or your cookies to Realtime Fetch or anyone else.
-• It does not click, type, fill in forms or submit anything. It only reads.
+• It does not click, type, fill in forms or submit anything. It only reads, scrolling down where a page loads more as it is scrolled.
 • It does not crawl. Reads are paced: at least 3 seconds apart on a site, at most 60 pages an hour per site.
 • It does not read email, banking, health or account-security sites unless you unblock one yourself.
 • It does not read any site you have not allowed.
@@ -73,7 +73,7 @@ Reads a web page in the user's own browser when the user's AI tool asks for it, 
 ### Permission justifications
 
 **scripting**
-Used to read the content of the page the user's AI tool asked for. After the page loads in a background tab, the extension runs its own bundled script in that tab to turn the page into text. The script only reads the page; it does not change it.
+Used to read the content of the page the user's AI tool asked for. After the page loads in a background tab, the extension runs its own bundled script in that tab to turn the page into text. The script only reads the page and, where the page loads more as it is scrolled, scrolls it down; it does not change the page's content, click or type.
 
 **storage**
 Stores the user's settings in the browser: the sites they unblocked, the list of the last 50 pages read (shown to the user in the settings page, and clearable), an identifier of the local helper program the extension is paired with, counters used to pace reads, and the identifiers of the read permits already used (so that one permit cannot be used for two pages; each is dropped when it expires).

@@ -144,6 +144,31 @@
     return moved || markdown.length < SHORT_PAGE_CHARS;
   };
 
+  /**
+   * Scrolls the page to its end, as far as it has loaded, and says how tall it now is. With
+   * `move` false it only says, and scrolls nothing. When the
+   * page itself does not scroll (an app that scrolls a panel inside a fixed frame), the panel with
+   * the most below its fold is scrolled. Returns nothing when there is nothing to scroll.
+   */
+  globalThis.__realtimeFetchScroll = (move = true) => {
+    const page = document.scrollingElement ?? document.documentElement;
+    let target = page;
+    if (page.scrollHeight <= page.clientHeight + 1) {
+      let most = 1;
+      target = undefined;
+      for (const el of document.body?.querySelectorAll('*') ?? []) {
+        const below = el.scrollHeight - el.clientHeight;
+        if (below > most && /auto|scroll/.test(getComputedStyle(el).overflowY)) {
+          most = below;
+          target = el;
+        }
+      }
+      if (!target) return undefined;
+    }
+    if (move) target.scrollTo({ top: target.scrollHeight, behavior: 'instant' });
+    return { height: target.scrollHeight };
+  };
+
   globalThis.__realtimeFetchExtract = (options = {}) => {
     const onlyMainContent = options.onlyMainContent !== false;
     const base = document.baseURI;

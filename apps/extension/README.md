@@ -12,6 +12,9 @@ your computer and handed to your AI tool.
 - **You approve each site.** The first time a site is asked for, a window asks you to allow it, and
   your browser confirms. Remove a site at any time in the extension's settings.
 - **Read-only.** It opens a page and reads it. It cannot click, type or submit anything.
+- **Scrolls for more.** A page that loads more as you scroll (a feed, a photo grid) is scrolled to
+  its end up to 20 times, and what it loads is read too. While it scrolls, the page sits in a small
+  window of its own behind the one you are using, which closes when the page has been read.
 - **Human-paced.** One page at a time, at least 3 seconds apart on the same site, at most 60 pages
   an hour per site. It is not a crawler.
 - **Sensitive sites are blocked.** Email, banking and money, health and account-security sites are
@@ -68,6 +71,9 @@ API key without signing in through the browser, and `REALTIME_API_URL`, for a
 Ask for the page: "read my saved listings at https://example.com/saved". The tool is
 `scrape_signed_in`. The first time a site comes up you are asked to allow it.
 
+A long feed ends with a note when it was still loading more after 20 scrolls: what you got is then
+the newest part, not all of it.
+
 If the result says the page looks like a sign-in page, sign in to the site in your browser and ask
 again.
 
@@ -79,8 +85,8 @@ AI tool  <- MCP (stdio) ->  local helper  <- WebSocket, 127.0.0.1 only ->  exten
 
 | File | What it does |
 | --- | --- |
-| `background.js` | Connects to the helper, checks the blocked list and the site permission, paces reads, opens the page in a background tab, reads it and closes the tab. |
-| `extract.js` | Runs in the page. Turns a copy of it into markdown, the same way as the API (`apps/api/src/extract.ts`). |
+| `background.js` | Connects to the helper, checks the blocked list and the site permission, paces reads, opens the page in a background tab, reads it, scrolls it for more in a window of its own, and closes it. |
+| `extract.js` | Runs in the page. Scrolls it to its end when asked, and turns a copy of it into markdown, the same way as the API (`apps/api/src/extract.ts`). |
 | `sites.js` | The sites blocked by default. |
 | `approve.html`, `approve.js` | The window that asks you to allow a site. |
 | `options.html`, `options.js` | Settings: connection, allowed sites, unblocked sites, recently read pages. |
