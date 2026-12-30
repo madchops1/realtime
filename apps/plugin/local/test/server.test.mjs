@@ -210,6 +210,17 @@ test('reads a page through the extension and formats it', async () => {
   );
 });
 
+test('passes how many times to scroll on to the extension, and leaves it out when not given', async () => {
+  await helper.call({ url: 'https://example.com/feed', scroll: 50 });
+  assert.equal(extension.reads.at(-1).scroll, 50);
+  await helper.call({ url: 'https://example.com/feed', scroll: 0 });
+  assert.equal(extension.reads.at(-1).scroll, 0);
+  await helper.call({ url: 'https://example.com/feed', scroll: 500 });
+  assert.equal(extension.reads.at(-1).scroll, 100);
+  await helper.call({ url: 'https://example.com/feed' });
+  assert.equal('scroll' in extension.reads.at(-1), false);
+});
+
 test('truncates to maxChars and says so', async () => {
   const text = (await helper.call({ url: 'https://example.com/long', maxChars: 500 })).content[0].text;
   assert.match(text, /\[Truncated: showing 500 of \d+ characters/);

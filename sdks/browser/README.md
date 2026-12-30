@@ -44,7 +44,8 @@ It needs Node 18 or later and has no dependencies.
   live streams or YouTube videos. Needs version 0.4.0 of the extension.
 - **Scrolls for more.** A page that loads more as you scroll (a feed, a photo grid) is scrolled to
   its end up to 20 times, and what it loads is read too. While it scrolls, the page sits in a small
-  window of its own behind the one you are using, which closes when the page has been read.
+  window of its own behind the one you are using, which closes when the page has been read. The
+  `scroll` argument of `scrape_signed_in` asks for fewer or more scrolls, from 0 to 100.
 - **Local only.** The helper listens on `127.0.0.1` and talks only to the extension.
 
 Each page delivered, and each video saved, counts as one scrape on your Realtime Fetch account, at the same price as any

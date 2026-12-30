@@ -288,7 +288,7 @@ async function askHere(type, input) {
   extension.send(
     type === 'download'
       ? { type, id, url: input.url, index: input.index, permit: input.permit }
-      : { type, id, url: input.url, onlyMainContent: input.onlyMainContent !== false, includeLinks: input.includeLinks === true, permit: input.permit },
+      : { type, id, url: input.url, onlyMainContent: input.onlyMainContent !== false, includeLinks: input.includeLinks === true, ...(Number.isInteger(input.scroll) ? { scroll: input.scroll } : {}), permit: input.permit },
   );
   return result;
 }
@@ -660,6 +660,7 @@ const TOOL = {
       url: { type: 'string', description: 'Absolute http(s) URL of the page to read' },
       onlyMainContent: { type: 'boolean', description: 'Strip navigation and page chrome (default true). Set false to get the whole page.' },
       includeLinks: { type: 'boolean', description: 'Also list the links found on the page' },
+      scroll: { type: 'integer', minimum: 0, maximum: 100, description: 'For a page that loads more as it is scrolled (a feed, a photo grid): how many times to scroll to its end for more (default 20; 0 reads only what loads first). Needs extension 0.4.0 or newer.' },
       maxChars: { type: 'integer', minimum: 500, maximum: 400000, description: `Cap on returned markdown characters (default ${DEFAULT_MAX_CHARS})` },
     },
     required: ['url'],
@@ -745,7 +746,7 @@ async function callTool(args) {
   }
   const maxChars = Math.min(400_000, Math.max(500, Number.isInteger(args.maxChars) ? args.maxChars : DEFAULT_MAX_CHARS));
   try {
-    const request = { url: url.href, onlyMainContent: args.onlyMainContent, includeLinks: args.includeLinks };
+    const request = { url: url.href, onlyMainContent: args.onlyMainContent, includeLinks: args.includeLinks, ...(Number.isInteger(args.scroll) ? { scroll: Math.min(Math.max(args.scroll, 0), 100) } : {}) };
     // A page that failed, a sign-in page in place of the one asked for, or an error page (HTTP 404
     // and the like) is not a page delivered.
     const result = await counted('read', request, (r) => Boolean(r?.ok && !r.looksLikeLogin && !(r.status >= 400)));
