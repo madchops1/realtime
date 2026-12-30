@@ -60,7 +60,7 @@ test('the packed helper answers as an MCP server', async () => {
     assert.equal(hello.result.serverInfo.name, 'realtime-browser');
     assert.equal(hello.result.serverInfo.version, manifest.version);
     const tools = await ask(2, 'tools/list');
-    assert.deepEqual(tools.result.tools.map((tool) => tool.name), ['scrape_signed_in']);
+    assert.deepEqual(tools.result.tools.map((tool) => tool.name), ['scrape_signed_in', 'download_video']);
   } finally {
     helper.kill();
   }

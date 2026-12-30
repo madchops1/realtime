@@ -1,6 +1,6 @@
 {
   "name": "realtimefetch-browser",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Realtime Fetch local helper: an MCP server that lets your AI tool read pages you are signed in to, in your own browser, through the Realtime Fetch browser extension.",
   "license": "MIT",
   "type": "module",
