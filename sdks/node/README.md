@@ -46,7 +46,7 @@ The package is an ES module. From CommonJS, load it with `await import('realtime
 | Option | What it does |
 | --- | --- |
 | `formats` | Any of `"markdown"`, `"html"`, `"rawHtml"`, `"links"`. Default `["markdown"]`. |
-| `render` | `"auto"` (default) tries plain HTTP first, then a headless browser if the page looks empty. `"always"` and `"never"` force one or the other. |
+| `render` | `"auto"` (default) tries plain HTTP first, then a headless browser if the page looks empty or unfinished (an empty report, blank values, "Loading..."). `"always"` and `"never"` force one or the other. |
 | `onlyMainContent` | Strip menus, footers and other page chrome. Default `true`. |
 | `waitFor` | Extra milliseconds to wait after load when rendering in the browser, up to 15000. |
 | `timeout` | Time budget for the scrape in milliseconds, 1000 to 60000. |

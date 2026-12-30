@@ -44,7 +44,7 @@ page.cached         # True when the result came from the cache
 | Option | What it does |
 | --- | --- |
 | `formats` | Any of `"markdown"`, `"html"`, `"rawHtml"`, `"links"`. Default `["markdown"]`. |
-| `render` | `"auto"` (default) tries plain HTTP first, then a headless browser if the page looks empty. `"always"` and `"never"` force one or the other. |
+| `render` | `"auto"` (default) tries plain HTTP first, then a headless browser if the page looks empty or unfinished (an empty report, blank values, "Loading..."). `"always"` and `"never"` force one or the other. |
 | `only_main_content` | Strip menus, footers and other page chrome. Default `True`. |
 | `wait_for` | Extra milliseconds to wait after load when rendering in the browser, up to 15000. |
 | `timeout` | Time budget for the scrape in milliseconds, 1000 to 60000. |

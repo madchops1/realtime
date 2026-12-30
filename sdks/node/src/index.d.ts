@@ -14,7 +14,7 @@ export interface ClientOptions {
 export interface ScrapeOptions {
   /** Which representations to return. Default ["markdown"]. */
   formats?: Format[];
-  /** auto (default): plain HTTP first, then a headless browser if the page looks empty. */
+  /** auto (default): plain HTTP first, then a headless browser if the page looks empty or unfinished. */
   render?: 'auto' | 'always' | 'never';
   /** Strip menus, footers and other page chrome. Default true. */
   onlyMainContent?: boolean;

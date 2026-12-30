@@ -6,6 +6,7 @@ import { extract, type PageMetadata } from './extract.js';
 import { httpFetch, type FetchedPage } from './fetcher.js';
 import { getFallback } from './fallback.js';
 import { findBlockedError } from './ssrf.js';
+import { looksUnfinished } from './unfinished.js';
 
 export const FORMATS = ['markdown', 'html', 'rawHtml', 'links'] as const;
 
@@ -14,7 +15,8 @@ export const scrapeRequestSchema = z.object({
   /** Which representations to return. */
   formats: z.array(z.enum(FORMATS)).min(1).default(['markdown']),
   /**
-   * auto: plain HTTP first, then a headless browser if the page looks empty.
+   * auto: plain HTTP first, then a headless browser if the page looks empty or unfinished
+   * (see unfinished.ts): the richer of the two is returned.
    * always: skip plain HTTP. never: plain HTTP only.
    */
   render: z.enum(['auto', 'always', 'never']).default('auto'),
@@ -88,6 +90,14 @@ const THIN_CONTENT_CHARS = 200;
 /** Caps per tier, so one slow tier cannot use the whole budget when a later tier could still succeed. */
 const HTTP_TIER_MAX_MS = 15_000;
 const BROWSER_TIER_MAX_MS = 20_000;
+/** The browser gets less time when plain HTTP already returned a readable page and it is only a second look. */
+const SECOND_LOOK_MAX_MS = 12_000;
+/**
+ * On a second look the rendered page replaces the plain one unless it is under this share of its
+ * length. Scripts often swap rows of placeholders for fewer, real ones, so shorter is normal; far
+ * shorter is the browser having been shown something else (a consent wall, an error).
+ */
+const SECOND_LOOK_KEEPS = 0.5;
 /** Not worth starting the fallback tier with less time than this left. */
 const FALLBACK_MIN_MS = 4_000;
 
@@ -186,23 +196,36 @@ async function fetchAndExtract(req: Parsed): Promise<FullResult> {
   const httpVerdict = best && assess(best);
   // A page refused outright would be refused to our own browser too, so skip straight to the fallback.
   let needsFallback = httpVerdict === 'refused';
-  const needsBrowser =
-    !needsFallback &&
-    (!best ||
-      req.render === 'always' ||
-      RETRY_IN_BROWSER_STATUSES.has(best.statusCode) ||
-      (isHtml(best.contentType) && best.markdown.length < THIN_CONTENT_CHARS));
+  const mustRender =
+    !best ||
+    req.render === 'always' ||
+    RETRY_IN_BROWSER_STATUSES.has(best.statusCode) ||
+    (isHtml(best.contentType) && best.markdown.length < THIN_CONTENT_CHARS);
+  // A readable page that still looks as if its scripts have content to add (an empty report, blank
+  // values, "Loading...") gets a second look in the browser. It is only a second look: if the
+  // browser fails or brings back less, the plain page stands, and the fallback tier is not asked.
+  const secondLook =
+    !mustRender && !needsFallback && !httpVerdict && best && isHtml(best.contentType)
+      ? looksUnfinished(best.rawHtml, best.markdown)
+      : undefined;
+  const needsBrowser = !needsFallback && (mustRender || Boolean(secondLook));
 
   // Tier 2: our own headless browser, for pages that need JavaScript.
   if (needsBrowser) {
     try {
       const page = await browserFetch(req.url, {
-        timeoutMs: fallbackReady ? Math.min(remaining(), BROWSER_TIER_MAX_MS) : remaining(),
+        timeoutMs: secondLook
+          ? Math.min(remaining(), SECOND_LOOK_MAX_MS)
+          : fallbackReady
+            ? Math.min(remaining(), BROWSER_TIER_MAX_MS)
+            : remaining(),
         waitForMs: req.waitFor,
         headers: req.headers,
       });
       const rendered = build(req, page, 'browser');
-      if (assess(rendered)) {
+      if (secondLook && best) {
+        if (!assess(rendered) && rendered.statusCode < 400 && preferRendered(best, rendered)) best = rendered;
+      } else if (assess(rendered)) {
         needsFallback = true;
         best ??= rendered;
       } else if (
@@ -253,6 +276,14 @@ async function fetchAndExtract(req: Parsed): Promise<FullResult> {
     throw new ScrapeError('BLOCKED', `${hostOf(req.url)} refused this request (HTTP ${best.statusCode})`, 502);
   }
   return best;
+}
+
+/** After a second look: is the rendered page the one to return? Not when it is thin, or far shorter than the plain one. */
+export function preferRendered(plain: { markdown: string }, rendered: { markdown: string }): boolean {
+  return (
+    rendered.markdown.length >= THIN_CONTENT_CHARS &&
+    rendered.markdown.length >= plain.markdown.length * SECOND_LOOK_KEEPS
+  );
 }
 
 const hostOf = (url: string) => new URL(url).hostname;
