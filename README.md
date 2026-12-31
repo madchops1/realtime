@@ -26,6 +26,9 @@
   <a href="https://glama.ai/mcp/servers/madchops1/realtime">
     <img src="https://glama.ai/mcp/servers/madchops1/realtime/badges/score.svg" alt="madchops1/realtime MCP server">
   </a>
+  <a href="https://mcprush.com/to/realtime-fetch-mcp?ref=badge">
+    <img src="https://mcprush.com/badge/realtime-fetch-mcp/compact.svg" alt="Realtime Fetch MCP server on mcprush">
+  </a>
   <a href="https://realtimefetch.com">
     <img src="https://img.shields.io/badge/Visit-realtimefetch.com-1f3cff" alt="Visit realtimefetch.com">
   </a>
