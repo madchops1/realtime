@@ -289,6 +289,7 @@ p.wrap.error-text { padding-block: 0.8rem; margin: 0 auto; background: var(--bad
 .steps .code { margin: 0.7rem 0 0; }
 .steps .code pre { white-space: pre-wrap; word-break: break-word; }
 .install-foot { margin: 1rem 0 0; font: 400 0.8rem/1.6 var(--mono); color: var(--ink-3); text-align: center; }
+.install-badge { margin: 1.5rem 0 0; display: flex; justify-content: center; }
 @media (max-width: 860px) {
   .install { grid-template-columns: 1fr; }
   .install-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }

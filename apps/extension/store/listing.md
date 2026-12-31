@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Published on 10 December 2026 (version 0.2.0):
+Published on 10 December 2026 (version 0.2.0); version 0.4.0 live since 31 December 2026:
 https://chromewebstore.google.com/detail/realtime-fetch-signed-in/clogpoegkdenhnhbiogjdflpheconghc
 
 The text and files for the store listing of this extension. Paste each part into the field named in
